@@ -929,9 +929,9 @@ export default function WorldExperience() {
     // Zebra crossings and stop bars give major intersections readable pedestrian priority.
     const crosswalkMat = new THREE.MeshStandardMaterial({ color: 0xd8d8ce, roughness: 0.88 });
     const stopLineMat = new THREE.MeshStandardMaterial({ color: 0xc9c9bd, roughness: 0.9 });
-    const crosswalkAcrossX = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.035, 5.8), crosswalkMat, 216);
-    const crosswalkAcrossZ = new THREE.InstancedMesh(new THREE.BoxGeometry(5.8, 0.035, 0.68), crosswalkMat, 216);
-    const stopLines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.04, 6.2), stopLineMat, 24);
+    const crosswalkAcrossX = new THREE.InstancedMesh(new THREE.BoxGeometry(5.8, 0.035, 0.68), crosswalkMat, 216);
+    const crosswalkAcrossZ = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.035, 5.8), crosswalkMat, 216);
+    const stopLines = new THREE.InstancedMesh(new THREE.BoxGeometry(6.2, 0.04, 0.22), stopLineMat, 24);
     const crossDummy = new THREE.Object3D();
     let crossXCount = 0, crossZCount = 0, stopCount = 0;
     const crossings: [number, number][] = [[-132, -44], [-44, 44], [44, 132], [132, -132], [-220, 0], [220, 88]];
