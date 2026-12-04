@@ -229,7 +229,7 @@ export default function WorldExperience() {
       keys.current[key] = true;
       if (key === "e" && lastNearby) setActiveSection(lastNearby as SectionId);
       if (key === "escape") setActiveSection(null);
-      if (key === "enter") { isManual = true; setManual(true); setIntro(false); }
+      if (key === "enter") { isManual = true; manualRef.current = true; setIntro(false); }
     };
     const onKeyUp = (event: KeyboardEvent) => { keys.current[event.key.toLowerCase()] = false; };
     window.addEventListener("keydown", onKeyDown);
