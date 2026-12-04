@@ -16,6 +16,7 @@ export type VehicleInput = {
 export type VehicleTransform = {
   x: number;
   z: number;
+  y: number;
   rotation: number;
   speed: number;
 };
@@ -69,10 +70,10 @@ export async function createRapierVehiclePhysics(
   const colliders = new Map<string, RAPIER.Collider>();
 
   vehicles.forEach((vehicle) => {
-    const halfHeight = 0.52;
+    const halfHeight = 0.36;
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed()
-        .setTranslation(vehicle.x, halfHeight + 0.04, vehicle.z)
+        .setTranslation(vehicle.x, 0.72, vehicle.z)
         .setRotation({
           x: 0,
           y: Math.sin(vehicle.rotation / 2),
@@ -86,7 +87,7 @@ export async function createRapierVehiclePhysics(
     );
     const collider = world.createCollider(
       RAPIER.ColliderDesc.cuboid(1.05, halfHeight, 2.16)
-        .setDensity(1.1)
+        .setDensity(100)
         .setFriction(0.9)
         .setRestitution(0.02),
       body,
@@ -112,6 +113,7 @@ export async function createRapierVehiclePhysics(
     return {
       x: position.x,
       z: position.z,
+      y: position.y,
       rotation: Math.atan2(forwardX, forwardZ),
       speed,
     };
@@ -136,12 +138,48 @@ export async function createRapierVehiclePhysics(
 
       if (activeBody) {
         const rotation = activeBody.rotation();
+        const bodyPosition = activeBody.translation();
         const forwardX = 2 * (rotation.x * rotation.z + rotation.w * rotation.y);
         const forwardZ = 1 - 2 * (rotation.x * rotation.x + rotation.y * rotation.y);
         const rightX = forwardZ;
         const rightZ = -forwardX;
+
         const mass = Math.max(1, activeBody.mass());
         const initialVelocity = activeBody.linvel();
+
+        // Four downward wheel rays provide spring support for the active chassis.
+        const wheelMounts = [
+          [-0.82, -1.34], [0.82, -1.34],
+          [-0.82, 1.34], [0.82, 1.34],
+        ] as const;
+        const wheelRadius = 0.39;
+        const suspensionRestLength = 0.30;
+        const suspensionStiffness = 18000;
+        const suspensionDamping = 2800;
+        const maxSuspensionForce = mass * 9.81 * 1.35 / wheelMounts.length;
+        let suspensionForce = 0;
+        wheelMounts.forEach(([localX, localZ]) => {
+          const origin = {
+            x: bodyPosition.x + rightX * localX + forwardX * localZ,
+            y: bodyPosition.y - 0.12,
+            z: bodyPosition.z + rightZ * localX + forwardZ * localZ,
+          };
+          const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
+          const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, activeBody);
+          if (!hit) return;
+          const springLength = hit.timeOfImpact - wheelRadius;
+          if (springLength < 0 || springLength > suspensionRestLength + 0.12) return;
+          const compression = suspensionRestLength - springLength;
+          const dampingForce = -initialVelocity.y * suspensionDamping;
+          suspensionForce += THREE.MathUtils.clamp(
+            compression * suspensionStiffness + dampingForce,
+            0,
+            maxSuspensionForce,
+          );
+        });
+        if (suspensionForce > 0) {
+          activeBody.applyImpulse({ x: 0, y: suspensionForce * dt, z: 0 }, true);
+        }
         const initialForwardSpeed = initialVelocity.x * forwardX + initialVelocity.z * forwardZ;
         const braking = input.throttle !== 0 && Math.sign(input.throttle) !== Math.sign(initialForwardSpeed || input.throttle);
         const drag = braking
