@@ -266,17 +266,26 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
   return group;
 }
 function createAvatar(scene: THREE.Scene) {
- const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xa96f52,roughness:.82}),skinLight=new THREE.MeshStandardMaterial({color:0xc58a6b,roughness:.8}),tee=new THREE.MeshStandardMaterial({color:0x477b83,roughness:.94}),teeDark=new THREE.MeshStandardMaterial({color:0x345f68,roughness:.94}),jeans=new THREE.MeshStandardMaterial({color:0x293e59,roughness:.96}),seam=new THREE.MeshStandardMaterial({color:0x52677d,roughness:.96}),shoes=new THREE.MeshStandardMaterial({color:0xe3dfd5,roughness:.92}),sole=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.95}),hair=new THREE.MeshStandardMaterial({color:0x211a17,roughness:.96}),eyes=new THREE.MeshStandardMaterial({color:0x211713});
+ const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xa96f52,roughness:.82}),skinLight=new THREE.MeshStandardMaterial({color:0xc58a6b,roughness:.8}),tee=new THREE.MeshStandardMaterial({color:0x477b83,roughness:.94}),teeDark=new THREE.MeshStandardMaterial({color:0x345f68,roughness:.94}),jeans=new THREE.MeshStandardMaterial({color:0x293e59,roughness:.96}),seam=new THREE.MeshStandardMaterial({color:0x52677d,roughness:.96}),shoes=new THREE.MeshStandardMaterial({color:0xe3dfd5,roughness:.92}),sole=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.95}),hair=new THREE.MeshStandardMaterial({color:0x211a17,roughness:.96}),eyes=new THREE.MeshStandardMaterial({color:0x211713}),gear=new THREE.MeshStandardMaterial({color:0x252f36,roughness:.9}),gearTrim=new THREE.MeshStandardMaterial({color:0x68747a,roughness:.72,metalness:.18}),accent=new THREE.MeshStandardMaterial({color:0xc18a55,roughness:.68}),fabric=new THREE.MeshStandardMaterial({color:0x3d6870,roughness:.96});
  const add=(g:THREE.BufferGeometry,m:THREE.Material,p=root,at?:[number,number,number],sc?:[number,number,number])=>{const o=new THREE.Mesh(g,m);if(at)o.position.set(...at);if(sc)o.scale.set(...sc);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
  const cap=(m:THREE.Material,r:number,l:number,at:[number,number,number],p=root)=>{const o=new THREE.Mesh(new THREE.CapsuleGeometry(r,l,5,12),m);o.position.set(...at);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
  const torso=cap(tee,.34,.58,[0,1.28,0]);torso.scale.set(1.08,1,.78);add(new THREE.SphereGeometry(1,18,14),tee,root,[0,1.56,0],[.38,.22,.27]);add(new THREE.CylinderGeometry(.12,.13,.2,12),skin,root,[0,1.78,0]);add(new THREE.TorusGeometry(.145,.025,7,20),teeDark,root,[0,1.68,0]);
+ // Field-ready outfit details: compact backpack, shoulder straps, chest pocket and utility belt.
+ add(new RoundedBoxGeometry(.48,.62,.2,3,.07),gear,root,[0,1.36,-.255]);
+ add(new RoundedBoxGeometry(.38,.16,.035,3,.035),gearTrim,root,[0,1.62,-.365]);
+ add(new RoundedBoxGeometry(.24,.08,.035,3,.025),accent,root,[0,1.29,-.37]);
+ for(const side of [-1,1]){add(new RoundedBoxGeometry(.075,.56,.07,3,.025),gear,root,[side*.265,1.34,-.105]);add(new RoundedBoxGeometry(.045,.38,.035,2,.015),gearTrim,root,[side*.235,1.34,.105]);}
+ add(new RoundedBoxGeometry(.25,.24,.035,3,.025),fabric,root,[.17,1.43,.245]);
+ add(new RoundedBoxGeometry(.08,.045,.025,2,.01),gearTrim,root,[.17,1.51,.267]);
+ add(new THREE.CylinderGeometry(.36,.34,.075,16),gear,root,[0,.91,0]);
+ add(new RoundedBoxGeometry(.16,.085,.035,2,.015),accent,root,[0,.91,.19]);
  const head=new THREE.Group();head.position.set(0,2.02,.015);root.add(head);add(new THREE.SphereGeometry(1,24,20),skinLight,head,[0,0,0],[.235,.29,.205]);add(new THREE.SphereGeometry(1,18,14),skin,head,[0,-.11,.045],[.19,.15,.18]);
  for(const side of [-1,1]){add(new THREE.SphereGeometry(.062,12,10),skinLight,head,[side*.228,-.015,0],[.58,1,.7]);add(new THREE.SphereGeometry(.018,10,8),eyes,head,[side*.09,.035,.19],[1,1,.7]);const brow=add(new THREE.CapsuleGeometry(.014,.07,3,6),hair,head,[side*.09,.095,.18]);brow.rotation.z=side*-.1;}
  add(new THREE.SphereGeometry(.045,12,10),skin,head,[0,-.005,.205],[.8,1.2,.8]);add(new THREE.CapsuleGeometry(.01,.055,3,6),skin,head,[0,-.17,.17]);add(new THREE.SphereGeometry(1,22,14,0,Math.PI*2,0,Math.PI*.56),hair,head,[0,.11,-.005],[.247,.235,.222]);add(new THREE.SphereGeometry(1,16,12),hair,head,[0,.17,.095],[.2,.09,.14]);
  const armPivots:THREE.Group[]=[],forearmPivots:THREE.Group[]=[];
- for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.39,1.53,0);root.add(arm);cap(tee,.135,.28,[0,-.17,0],arm);const elbow=new THREE.Group();elbow.position.y=-.39;arm.add(elbow);cap(skin,.105,.09,[0,0,0],elbow);cap(skin,.095,.3,[0,-.19,0],elbow);add(new THREE.SphereGeometry(.085,12,10),skinLight,elbow,[0,-.4,.025],[.9,.8,.9]);armPivots.push(arm);forearmPivots.push(elbow);}
+ for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.39,1.53,0);root.add(arm);cap(tee,.135,.28,[0,-.17,0],arm);const elbow=new THREE.Group();elbow.position.y=-.39;arm.add(elbow);cap(skin,.105,.09,[0,0,0],elbow);cap(skin,.095,.3,[0,-.19,0],elbow);add(new THREE.SphereGeometry(.085,12,10),skinLight,elbow,[0,-.4,.025],[.9,.8,.9]);add(new THREE.TorusGeometry(.098,.018,6,14),gearTrim,elbow,[0,-.31,0]);add(new THREE.BoxGeometry(.12,.035,.12),accent,elbow,[0,-.39,.02]);armPivots.push(arm);forearmPivots.push(elbow);}
  const legPivots:THREE.Group[]=[],kneePivots:THREE.Group[]=[];
- for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.18,.84,0);root.add(leg);cap(jeans,.17,.34,[0,-.2,0],leg);add(new THREE.BoxGeometry(.018,.42,.025),seam,leg,[side*.105,-.2,.145]);const knee=new THREE.Group();knee.position.y=-.42;leg.add(knee);cap(jeans,.125,.32,[0,-.18,0],knee);const shoe=add(new THREE.BoxGeometry(.25,.15,.37),shoes,knee,[0,-.42,.075]);shoe.rotation.x=-.035;add(new THREE.BoxGeometry(.26,.045,.39),sole,knee,[0,-.51,.075]);add(new THREE.BoxGeometry(.2,.025,.11),seam,knee,[0,-.36,.13]);legPivots.push(leg);kneePivots.push(knee);}
+ for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.18,.84,0);root.add(leg);cap(jeans,.17,.34,[0,-.2,0],leg);add(new THREE.BoxGeometry(.018,.42,.025),seam,leg,[side*.105,-.2,.145]);const knee=new THREE.Group();knee.position.y=-.42;leg.add(knee);cap(jeans,.125,.32,[0,-.18,0],knee);const shoe=add(new THREE.BoxGeometry(.25,.15,.37),shoes,knee,[0,-.42,.075]);shoe.rotation.x=-.035;add(new THREE.BoxGeometry(.26,.045,.39),sole,knee,[0,-.51,.075]);add(new THREE.BoxGeometry(.2,.025,.11),seam,knee,[0,-.36,.13]);add(new RoundedBoxGeometry(.22,.2,.055,3,.025),gear,leg,[side*.045,-.18,.145]);add(new RoundedBoxGeometry(.16,.035,.02,2,.01),gearTrim,leg,[side*.045,-.12,.178]);for(let lace=0;lace<3;lace++)add(new THREE.BoxGeometry(.13,.012,.012),gearTrim,knee,[0,-.385-lace*.027,.267]);legPivots.push(leg);kneePivots.push(knee);}
  root.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=o.receiveShadow=true;});scene.add(root);return{root,torso,head,armPivots,forearmPivots,legPivots,kneePivots};
 }
 export default function WorldExperience() {
@@ -294,6 +303,7 @@ export default function WorldExperience() {
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
   const pixelRatioCapRef=useRef(1.1);
+  const adaptivePixelRatioRef=useRef(1);
   const inputRef = useRef({
     keys: {} as Record<string, boolean>,
     joystickX: 0,
@@ -324,7 +334,7 @@ export default function WorldExperience() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", depth: true, stencil: false });
     rendererRef.current = renderer;
     pixelRatioCapRef.current = isMobile ? 2.5 : 3.0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, adaptivePixelRatioRef.current));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -853,11 +863,32 @@ export default function WorldExperience() {
     let pageVisible = !document.hidden;
     let ambientAccumulator = 0;
     let shadowAccumulator = 0;
+    let resolutionSampleTime = 0;
+    let resolutionSampleFrames = 0;
     const animate = () => {
       if (!pageVisible) return;
       frame = requestAnimationFrame(animate);
-      const delta = Math.min(clock.getDelta(), 0.04);
+      const rawDelta = clock.getDelta();
+      const delta = Math.min(rawDelta, 0.04);
       const elapsed = clock.elapsedTime;
+      // Dynamic resolution preserves smooth frame pacing on mobile and desktop.
+      resolutionSampleTime += rawDelta;
+      resolutionSampleFrames += 1;
+      if (resolutionSampleTime >= 1.25) {
+        const averageFrameTime = resolutionSampleTime / Math.max(1, resolutionSampleFrames);
+        const devicePixelRatio = window.devicePixelRatio || 1;
+        const maxRatio = Math.min(devicePixelRatio, pixelRatioCapRef.current);
+        const minRatio = Math.min(maxRatio, 1.15);
+        let nextRatio = adaptivePixelRatioRef.current;
+        if (averageFrameTime > 0.022) nextRatio = Math.max(minRatio, nextRatio - 0.12);
+        else if (averageFrameTime < 0.017) nextRatio = Math.min(maxRatio, nextRatio + 0.04);
+        if (Math.abs(nextRatio - adaptivePixelRatioRef.current) >= 0.035) {
+          adaptivePixelRatioRef.current = nextRatio;
+          renderer.setPixelRatio(nextRatio);
+        }
+        resolutionSampleTime = 0;
+        resolutionSampleFrames = 0;
+      }
       ambientAccumulator += delta;
       shadowAccumulator += delta;
       clouds.forEach((cloud, index) => {
@@ -1159,7 +1190,7 @@ export default function WorldExperience() {
       sunOrb.visible = sunHeight > -0.08;
       moonOrb.position.set(-Math.cos(cycle) * 220, -sunHeight * 165 + 22, -120);
       moonOrb.visible = sunHeight < 0.08;
-      if (shadowAccumulator >= 0.12) {
+      if (shadowAccumulator >= 0.2) {
         shadowAccumulator = 0;
         sun.shadow.needsUpdate = true;
       }
@@ -1229,10 +1260,11 @@ export default function WorldExperience() {
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
     const ratio = graphicsQuality === "performance" ? (isMobile ? 1.0 : 1.2) : graphicsQuality === "high" ? (isMobile ? 2.5 : 3.0) : (isMobile ? 1.75 : 2.0);
     pixelRatioCapRef.current=ratio;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
+    adaptivePixelRatioRef.current=Math.min(window.devicePixelRatio || 1, ratio);
+    renderer.setPixelRatio(adaptivePixelRatioRef.current);
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
-    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 3072 : 4096) : graphicsQuality === "performance" ? 1024 : (isMobile ? 2048 : 3072);
+    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 2048 : 3072) : graphicsQuality === "performance" ? 1024 : (isMobile ? 1536 : 2048);
     sun.shadow.mapSize.set(shadowResolution, shadowResolution);
     sun.shadow.needsUpdate = true;
   }, [graphicsQuality, shadowsEnabled]);
