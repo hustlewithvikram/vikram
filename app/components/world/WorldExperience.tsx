@@ -283,7 +283,8 @@ export default function WorldExperience() {
     scene.fog = fog;
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    const isMobile = window.matchMedia("(max-width: 699px)").matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.5));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -301,11 +302,11 @@ export default function WorldExperience() {
     const sun = new THREE.DirectionalLight(0xffbd87, 3.4);
     sun.position.set(-75, 100, 55);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -100;
-    sun.shadow.camera.right = 100;
-    sun.shadow.camera.top = 100;
-    sun.shadow.camera.bottom = -100;
+    sun.shadow.mapSize.set(isMobile ? 768 : 1536, isMobile ? 768 : 1536);
+    sun.shadow.camera.left = -78;
+    sun.shadow.camera.right = 78;
+    sun.shadow.camera.top = 78;
+    sun.shadow.camera.bottom = -78;
     sun.shadow.bias = -0.00015;
     scene.add(sun);
     const coolFill = new THREE.DirectionalLight(0x9dbbd7, 0.8);
@@ -420,6 +421,16 @@ export default function WorldExperience() {
       }
     }
 
+    // Bucket building colliders by city block so movement only tests nearby buildings.
+    const colliderBuckets = new Map<string, THREE.Box3[]>();
+    for (const collider of buildingColliders) {
+      const center = collider.getCenter(new THREE.Vector3());
+      const key = `${Math.round(center.x / 44)},${Math.round(center.z / 44)}`;
+      const bucket = colliderBuckets.get(key);
+      if (bucket) bucket.push(collider);
+      else colliderBuckets.set(key, [collider]);
+    }
+
     windowInstances.count = windowIndex.value;
     windowInstances.instanceMatrix.needsUpdate = true;
     windowInstances.computeBoundingSphere();
@@ -513,6 +524,10 @@ export default function WorldExperience() {
     const lookTarget = new THREE.Vector3();
     const direction = new THREE.Vector3();
     const right = new THREE.Vector3();
+    const move = new THREE.Vector3();
+    const nextPosition = new THREE.Vector3();
+    const playerBounds = new THREE.Box3();
+    const colliderCenter = new THREE.Vector3();
 
     const resize = () => {
       const width = mount.clientWidth;
@@ -724,22 +739,31 @@ export default function WorldExperience() {
       // Movement is relative to the camera's current heading, not the world's fixed axes.
       direction.set(-Math.sin(input.cameraYaw), 0, -Math.cos(input.cameraYaw));
       right.set(Math.cos(input.cameraYaw), 0, -Math.sin(input.cameraYaw));
-      const move = new THREE.Vector3()
+      move.set(0, 0, 0)
         .addScaledVector(direction, forwardInput)
         .addScaledVector(right, sideInput);
       if (move.lengthSq() > 1) move.normalize();
 
       if (moving) {
         const speed = keys.shift || input.sprinting ? 11.5 : 7.2;
-        const nextPosition = avatar.root.position.clone().addScaledVector(move, speed * delta);
+        nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
         const collidesAt = (x: number, z: number) => {
-          const playerBounds = new THREE.Box3(
-            new THREE.Vector3(x - 0.42, 0.05, z - 0.42),
-            new THREE.Vector3(x + 0.42, 2.15, z + 0.42),
-          );
-          return buildingColliders.some((collider) => collider.intersectsBox(playerBounds));
+          playerBounds.min.set(x - 0.42, 0.05, z - 0.42);
+          playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
+          const blockX = Math.round(x / 44);
+          const blockZ = Math.round(z / 44);
+          for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
+            for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
+              const nearby = colliderBuckets.get(`${gx},${gz}`);
+              if (!nearby) continue;
+              for (const collider of nearby) {
+                if (collider.intersectsBox(playerBounds)) return true;
+              }
+            }
+          }
+          return false;
         };
         // Resolve each axis independently so the player can slide along walls.
         if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
