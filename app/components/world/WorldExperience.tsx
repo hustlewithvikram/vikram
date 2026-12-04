@@ -85,7 +85,6 @@ export default function WorldExperience() {
   const [activeSection, setActiveSection] = useState<SectionId | null>(null);
   const [nearbySection, setNearbySection] = useState<SectionId | null>(null);
   const [intro, setIntro] = useState(true);
-  const [mobileDirection, setMobileDirection] = useState("");
   const keys = useRef<Record<string, boolean>>({});
   const mobileDirectionRef = useRef("");
   const manualRef = useRef(false);
@@ -272,9 +271,9 @@ export default function WorldExperience() {
       </div>
       <div className="absolute bottom-4 right-4 z-20 grid grid-cols-3 gap-1.5 sm:hidden">
         <span />
-        {["up"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
+        {["up"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
         <span />
-        {["left", "down", "right"].map((d) => <button key={d} onPointerDown={() => setMobileDirection(d)} onPointerUp={() => setMobileDirection("")} onPointerLeave={() => setMobileDirection("")} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">{d === "left" ? "←" : d === "down" ? "↓" : "→"}</button>)}
+        {["left", "down", "right"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">{d === "left" ? "←" : d === "down" ? "↓" : "→"}</button>)}
       </div>
       {intro && <div className="absolute inset-0 z-30 grid place-items-center bg-[#111820]/55 p-5 backdrop-blur-[3px]">
         <div className="w-full max-w-lg rounded-[2rem] border border-white/20 bg-[#17212c]/90 p-6 shadow-2xl backdrop-blur-2xl sm:p-9">
