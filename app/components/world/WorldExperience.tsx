@@ -854,6 +854,76 @@ export default function WorldExperience() {
     signalLenses.forEach((mesh) => { mesh.count = signalCount; });
     scene.add(benchLegs, benchSeats, benchBacks, binBodies, binLids, shelterPosts, shelterRoofs, shelterPanels, shelterBenches, signalPoles, signalBoxes, ...signalLenses);
 
+    // Small utility and safety details make intersections and sidewalks read like lived-in streets.
+    const bollardMat = new THREE.MeshStandardMaterial({ color: 0x4b5558, metalness: 0.58, roughness: 0.48 });
+    const bollardCapMat = new THREE.MeshStandardMaterial({ color: 0xd8c9a5, roughness: 0.7 });
+    const hydrantMat = new THREE.MeshStandardMaterial({ color: 0xb34c37, metalness: 0.28, roughness: 0.62 });
+    const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x62736d, metalness: 0.3, roughness: 0.72 });
+    const roadSignMat = new THREE.MeshStandardMaterial({ color: 0x315b62, roughness: 0.82 });
+    const bollardBodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.15, 0.82, 10), bollardMat, 72);
+    const bollardCaps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.125, 0.125, 0.09, 10), bollardCapMat, 72);
+    const hydrantBodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.72, 10), hydrantMat, 16);
+    const hydrantCaps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), hydrantMat, 16);
+    const hydrantOutlets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 8), bollardCapMat, 32);
+    const cabinetBodies = new THREE.InstancedMesh(new RoundedBoxGeometry(0.78, 1.08, 0.62, 3, 0.07), cabinetMat, 18);
+    const cabinetDoors = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.82, 0.48), bollardMat, 18);
+    const roadSignPosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 2.5, 7), streetMetal, 16);
+    const roadSignBoards = new THREE.InstancedMesh(new RoundedBoxGeometry(1.15, 0.58, 0.08, 3, 0.06), roadSignMat, 16);
+    const roadsideDummy = new THREE.Object3D();
+    const setRoadside = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, yaw = 0) => {
+      roadsideDummy.position.set(x, y, z);
+      roadsideDummy.rotation.set(0, yaw, 0);
+      roadsideDummy.scale.set(1, 1, 1);
+      roadsideDummy.updateMatrix();
+      mesh.setMatrixAt(index, roadsideDummy.matrix);
+    };
+    let bollardCount = 0, hydrantCount = 0, cabinetCount = 0, signCount = 0;
+    // Bollard pairs protect pedestrian corners without forming continuous barriers.
+    for (const [x, z] of [[-10, -46], [10, -46], [-10, 46], [10, 46], [-54, 2], [-54, -2], [54, 86], [54, 90], [-98, -42], [98, 42], [-142, 130], [142, -130]] as number[][]) {
+      for (const offset of [-0.72, 0.72]) {
+        const index = bollardCount++;
+        setRoadside(bollardBodies, index, x + offset, 0.42, z);
+        setRoadside(bollardCaps, index, x + offset, 0.86, z);
+      }
+    }
+    // Fire hydrants and electrical cabinets are spaced along selected blocks.
+    for (const [x, z] of [[-19, -86], [19, -174], [-63, 86], [63, 174], [-151, -42], [151, 42], [-239, 130], [239, -130]] as number[][]) {
+      const i = hydrantCount++;
+      setRoadside(hydrantBodies, i, x, 0.39, z);
+      setRoadside(hydrantCaps, i, x, 0.78, z);
+      for (const side of [-1, 1]) {
+        const outlet = hydrantCount * 2 + (side === 1 ? 1 : 0);
+        setRoadside(hydrantOutlets, outlet, x + side * 0.2, 0.46, z, Math.PI / 2);
+      }
+    }
+    for (const [x, z, yaw] of [[-19, -130, 0], [19, -42, Math.PI], [-63, 130, 0], [63, 218, Math.PI], [-195, 42, Math.PI / 2], [195, -42, -Math.PI / 2]] as number[][]) {
+      const i = cabinetCount++;
+      setRoadside(cabinetBodies, i, x, 0.54, z, yaw);
+      setRoadside(cabinetDoors, i, x + Math.sin(yaw) * 0.32, 0.55, z + Math.cos(yaw) * 0.32, yaw);
+    }
+    // Neighbourhood direction boards at a few major junctions.
+    for (const [x, z, yaw] of [[-10, -132, 0], [10, 44, Math.PI], [-98, 0, Math.PI / 2], [98, 88, -Math.PI / 2]] as number[][]) {
+      const i = signCount++;
+      setRoadside(roadSignPosts, i, x, 1.25, z, yaw);
+      setRoadside(roadSignBoards, i, x, 2.45, z, yaw);
+    }
+    bollardBodies.count = bollardCount;
+    bollardCaps.count = bollardCount;
+    hydrantBodies.count = hydrantCount;
+    hydrantCaps.count = hydrantCount;
+    hydrantOutlets.count = 16;
+    cabinetBodies.count = cabinetCount;
+    cabinetDoors.count = cabinetCount;
+    roadSignPosts.count = signCount;
+    roadSignBoards.count = signCount;
+    for (const mesh of [bollardBodies, bollardCaps, hydrantBodies, hydrantCaps, hydrantOutlets, cabinetBodies, cabinetDoors, roadSignPosts, roadSignBoards]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(bollardBodies, bollardCaps, hydrantBodies, hydrantCaps, hydrantOutlets, cabinetBodies, cabinetDoors, roadSignPosts, roadSignBoards);
+
     // Low-density ambient traffic follows the long east-west avenue.
     const parkedCars = [
       createCar(scene, -3.8, 13, 0x9d3f35, 0),
