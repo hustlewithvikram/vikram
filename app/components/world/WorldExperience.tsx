@@ -94,6 +94,8 @@ function createBuilding(
   storefrontGlassIndex: { value: number },
   storefrontSigns: THREE.InstancedMesh,
   storefrontSignIndex: { value: number },
+  roofParapets: THREE.InstancedMesh,
+  roofParapetIndex: { value: number },
 ) {
   const height = floors * 3.15;
   const wall = 0.62;
@@ -282,6 +284,21 @@ function createBuilding(
   // Rooftop equipment gives the skyline a lived-in silhouette. Shared instances
   // keep the extra detail inexpensive even across the full procedural city.
   const roofY = height + 0.27;
+  const parapetY = height + 0.49;
+  const parapetThickness = 0.2;
+  const parapetHeight = 0.48;
+  const setParapet = (px: number, pz: number, sx: number, sz: number) => {
+    if (roofParapetIndex.value >= roofParapets.count) return;
+    const parapet = new THREE.Object3D();
+    parapet.position.set(px, parapetY, pz);
+    parapet.scale.set(sx, parapetHeight, sz);
+    parapet.updateMatrix();
+    roofParapets.setMatrixAt(roofParapetIndex.value++, parapet.matrix);
+  };
+  setParapet(x, z - depth / 2, width + 0.12, parapetThickness);
+  setParapet(x, z + depth / 2, width + 0.12, parapetThickness);
+  setParapet(x - width / 2, z, parapetThickness, depth + 0.12);
+  setParapet(x + width / 2, z, parapetThickness, depth + 0.12);
   const setRoofInstance = (mesh: THREE.InstancedMesh, counter: { value: number }, px: number, py: number, pz: number, sx = 1, sy = 1, sz = 1, tilt = 0) => {
     if (counter.value >= mesh.count) return;
     const roofDummy = new THREE.Object3D();
@@ -623,12 +640,15 @@ export default function WorldExperience() {
     const storefrontSignMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.08 });
     const storefrontGlass = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.055), storefrontGlassMaterial, 520);
     const storefrontSigns = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 3, 0.07), storefrontSignMaterial, 140);
+    const roofParapetMaterial = new THREE.MeshStandardMaterial({ color: 0x777d7b, roughness: 0.84, metalness: 0.035 });
+    const roofParapets = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), roofParapetMaterial, 2200);
     const rooftopUnitIndex = { value: 0 };
     const rooftopVentIndex = { value: 0 };
     const rooftopTankIndex = { value: 0 };
     const solarPanelIndex = { value: 0 };
     const storefrontGlassIndex = { value: 0 };
     const storefrontSignIndex = { value: 0 };
+    const roofParapetIndex = { value: 0 };
     const buildingColliders: THREE.Box3[] = [];
     let seed = 1;
     for (let gx = -5; gx <= 5; gx++) {
@@ -646,7 +666,7 @@ export default function WorldExperience() {
           const width = 8 + (seed % 4) * 1.4;
           const depth = 8 + ((seed * 3) % 4) * 1.2;
           const floors = 3 + (seed % 8);
-          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, windowFrameInstances, windowFrameIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex, rooftopUnits, rooftopUnitIndex, rooftopVents, rooftopVentIndex, rooftopTanks, rooftopTankIndex, solarPanels, solarPanelIndex, storefrontGlass, storefrontGlassIndex, storefrontSigns, storefrontSignIndex);
+          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, windowFrameInstances, windowFrameIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex, rooftopUnits, rooftopUnitIndex, rooftopVents, rooftopVentIndex, rooftopTanks, rooftopTankIndex, solarPanels, solarPanelIndex, storefrontGlass, storefrontGlassIndex, storefrontSigns, storefrontSignIndex, roofParapets, roofParapetIndex);
           seed++;
         }
       }
@@ -678,6 +698,7 @@ export default function WorldExperience() {
       [rooftopUnits, rooftopUnitIndex], [rooftopVents, rooftopVentIndex],
       [rooftopTanks, rooftopTankIndex], [solarPanels, solarPanelIndex],
       [storefrontGlass, storefrontGlassIndex], [storefrontSigns, storefrontSignIndex],
+      [roofParapets, roofParapetIndex],
     ] as [THREE.InstancedMesh, { value: number } ][]) {
       mesh.count = counter.value;
       mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -690,7 +711,7 @@ export default function WorldExperience() {
     facadeInstances.receiveShadow = true;
     balconyInstances.castShadow = true;
     balconyInstances.receiveShadow = true;
-    scene.add(windowFrameInstances, windowInstances, facadeInstances, balconyInstances, rooftopUnits, rooftopVents, rooftopTanks, solarPanels, storefrontGlass, storefrontSigns);
+    scene.add(windowFrameInstances, windowInstances, facadeInstances, balconyInstances, rooftopUnits, rooftopVents, rooftopTanks, solarPanels, storefrontGlass, storefrontSigns, roofParapets);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x668d55, roughness: 0.98 }));
