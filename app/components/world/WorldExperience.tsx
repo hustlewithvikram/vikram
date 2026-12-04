@@ -1065,7 +1065,7 @@ export default function WorldExperience() {
       railDummy.position.y = 0.72;
       railDummy.updateMatrix();
       railMid.setMatrixAt(i, railDummy.matrix);
-      for (let post = 0; post <= 7; post++) {
+      for (let post = 0; post <= (i === 21 ? 7 : 6); post++) {
         const x = startX + post * 4;
         railDummy.position.set(x, 0.59, -256);
         railDummy.updateMatrix();
