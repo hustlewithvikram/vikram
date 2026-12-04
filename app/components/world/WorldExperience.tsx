@@ -896,8 +896,8 @@ export default function WorldExperience() {
         const maxRatio = Math.min(devicePixelRatio, pixelRatioCapRef.current);
         const minRatio = Math.min(maxRatio, 1.15);
         let nextRatio = adaptivePixelRatioRef.current;
-        if (averageFrameTime > 0.022) nextRatio = Math.max(minRatio, nextRatio - 0.12);
-        else if (averageFrameTime < 0.017) nextRatio = Math.min(maxRatio, nextRatio + 0.04);
+        if (averageFrameTime > 0.019) nextRatio = Math.max(minRatio, nextRatio - 0.12);
+        else if (averageFrameTime < 0.016) nextRatio = Math.min(maxRatio, nextRatio + 0.04);
         if (Math.abs(nextRatio - adaptivePixelRatioRef.current) >= 0.035) {
           adaptivePixelRatioRef.current = nextRatio;
           renderer.setPixelRatio(nextRatio);
