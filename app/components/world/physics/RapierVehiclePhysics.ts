@@ -167,7 +167,7 @@ export async function createRapierVehiclePhysics(
           const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
           const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, activeBody);
           if (!hit) return;
-          const springLength = hit.timeOfImpact - wheelRadius;
+          const springLength = hit.toi - wheelRadius;
           if (springLength < 0 || springLength > suspensionRestLength + 0.12) return;
           const compression = suspensionRestLength - springLength;
           const dampingForce = -initialVelocity.y * suspensionDamping;
