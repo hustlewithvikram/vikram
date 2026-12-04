@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -574,6 +575,20 @@ export default function WorldExperience() {
       if (bucket) bucket.push(collider);
       else staticObstacleBuckets.set(key, [collider]);
     }
+    let rapierPhysics: RapierCharacterPhysics | null = null;
+    let physicsDisposed = false;
+    void createRapierCharacterPhysics(
+      buildingColliders,
+      staticObstacleBoxes,
+      avatar.root.position.x,
+      avatar.root.position.z,
+    ).then((physics) => {
+      if (physicsDisposed) physics.dispose();
+      else rapierPhysics = physics;
+    }).catch(() => {
+      // Keep the existing collision resolver as a safe fallback if WebAssembly
+      // initialization fails on a browser or device.
+    });
     const clock = new THREE.Clock();
     let frame = 0;
     let walkPhase = 0;
@@ -957,9 +972,34 @@ export default function WorldExperience() {
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
-        // Resolve each axis independently so the player can slide along walls.
-        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
-        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
+        if (rapierPhysics) {
+          // Rapier handles static building/tree contacts and wall sliding.
+          // Moving vehicles remain in the existing vehicle collision layer.
+          const resolved = rapierPhysics.move(
+            avatar.root.position.x,
+            avatar.root.position.z,
+            move.x * speed * delta,
+            move.z * speed * delta,
+          );
+          playerBounds.min.set(resolved.x - 0.42, 0.05, resolved.y - 0.42);
+          playerBounds.max.set(resolved.x + 0.42, 2.15, resolved.y + 0.42);
+          let blockedByCar = false;
+          carBounds.forEach((bounds, car) => {
+            if (!bounds.intersectsBox(playerBounds)) return;
+            const dx = resolved.x - car.position.x;
+            const dz = resolved.y - car.position.z;
+            const cosine = Math.cos(car.rotation.y);
+            const sine = Math.sin(car.rotation.y);
+            const localX = dx * cosine - dz * sine;
+            const localZ = dx * sine + dz * cosine;
+            if (Math.abs(localX) < carHalfWidth + 0.46 && Math.abs(localZ) < carHalfLength + 0.46) blockedByCar = true;
+          });
+          if (!blockedByCar) avatar.root.position.set(resolved.x, 0, resolved.y);
+        } else {
+          // Preserve the previous resolver until Rapier's WebAssembly module is ready.
+          if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
+          if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
+        }
         const facing = Math.atan2(move.x, move.z);
         avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
@@ -1042,6 +1082,9 @@ export default function WorldExperience() {
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      physicsDisposed = true;
+      rapierPhysics?.dispose();
+      rapierPhysics = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
