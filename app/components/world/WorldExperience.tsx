@@ -554,6 +554,8 @@ export default function WorldExperience() {
 
     const avatar = createAvatar(scene);
     avatar.root.position.set(0, 0, 8);
+    // Keep the last confirmed on-foot position as a recovery point for vehicle exits.
+    const lastOnFootPosition = avatar.root.position.clone();
     const staticObstacleBoxes: THREE.Box3[] = [];
     // Cars use rotated world-space bounds, refreshed every frame for moving traffic.
     const carBounds = new Map<THREE.Group, THREE.Box3>();
@@ -842,20 +844,38 @@ export default function WorldExperience() {
           const exitOffsets: [number, number][] = [
             [sideOffset, 0], [-sideOffset, 0], [0, endOffset], [0, -endOffset],
           ];
-          let exited = false;
+          // If the car is boxed in, search a wider ring around it rather than
+          // leaving the player trapped in the vehicle with no way to recover.
+          for (const radius of [3.5, 4.5, 5.8]) {
+            for (let step = 0; step < 16; step++) {
+              const angle = (step / 16) * Math.PI * 2;
+              exitOffsets.push([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+            }
+          }
+          let exitPosition: THREE.Vector3 | null = null;
           for (const [localX, localZ] of exitOffsets) {
             const exitX = vehicle.position.x + localX * cosine + localZ * sine;
             const exitZ = vehicle.position.z - localX * sine + localZ * cosine;
-            if (collidesAt(exitX, exitZ, vehicle)) continue;
-            avatar.root.position.set(exitX, 0, exitZ);
+            if (!collidesAt(exitX, exitZ, vehicle)) {
+              exitPosition = new THREE.Vector3(exitX, 0, exitZ);
+              break;
+            }
+          }
+          // Last resort: return to the most recent safe walking position.
+          if (!exitPosition && !collidesAt(lastOnFootPosition.x, lastOnFootPosition.z, vehicle)) {
+            exitPosition = lastOnFootPosition.clone();
+          }
+          if (exitPosition) {
+            avatar.root.position.copy(exitPosition);
             avatar.root.visible = true;
             activeVehicle = null;
+            vehicleState.get(vehicle)!.speed = 0;
+            input.joystickX = 0;
+            input.joystickY = 0;
             setDriving(false);
-            exited = true;
-            break;
+          } else {
+            vehicleState.get(vehicle)!.speed = 0;
           }
-          // Never place the player inside a wall, tree or neighbouring vehicle.
-          if (!exited) vehicleState.get(vehicle)!.speed = 0;
         } else {
           let nearest: THREE.Group | null = null, nearestDistance = 5.5;
           for (const car of parkedCars) {
@@ -919,6 +939,7 @@ export default function WorldExperience() {
         avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
+      if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
 
       const stride = moving ? Math.sin(walkPhase) : 0;
       const oppositeStride = moving ? Math.sin(walkPhase + Math.PI) : 0;
