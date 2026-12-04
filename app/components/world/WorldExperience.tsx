@@ -323,6 +323,12 @@ export default function WorldExperience() {
     const asphalt = new THREE.MeshStandardMaterial({ color: 0x34383d, roughness: 0.96 });
     const pavement = new THREE.MeshStandardMaterial({ color: 0xb8aa98, roughness: 1 });
     const lanePaint = new THREE.MeshStandardMaterial({ color: 0xe5d2a6, emissive: 0x392a16, emissiveIntensity: 0.12 });
+    // Batch the hundreds of repeated lane dashes into two GPU instanced draws.
+    const dashCount = 13 * 45;
+    const dashXInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.025, 4.2), lanePaint, dashCount);
+    const dashZInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 0.025, 0.12), lanePaint, dashCount);
+    const dashDummy = new THREE.Object3D();
+    let dashIndex = 0;
     for (let i = -6; i <= 6; i++) {
       const offset = i * 44;
       const roadX = new THREE.Mesh(new THREE.PlaneGeometry(15, 620), asphalt);
@@ -346,14 +352,24 @@ export default function WorldExperience() {
         scene.add(curbZ);
       }
       for (let d = -290; d <= 290; d += 13) {
-        const dashX = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 4.2), lanePaint);
-        dashX.position.set(offset, 0.025, d);
-        scene.add(dashX);
-        const dashZ = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.025, 0.12), lanePaint);
-        dashZ.position.set(d, 0.025, offset);
-        scene.add(dashZ);
+        dashDummy.position.set(offset, 0.025, d);
+        dashDummy.rotation.set(0, 0, 0);
+        dashDummy.scale.set(1, 1, 1);
+        dashDummy.updateMatrix();
+        dashXInstances.setMatrixAt(dashIndex, dashDummy.matrix);
+        dashDummy.position.set(d, 0.025, offset);
+        dashDummy.updateMatrix();
+        dashZInstances.setMatrixAt(dashIndex, dashDummy.matrix);
+        dashIndex++;
       }
     }
+    dashXInstances.count = dashIndex;
+    dashZInstances.count = dashIndex;
+    dashXInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    dashZInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    dashXInstances.instanceMatrix.needsUpdate = true;
+    dashZInstances.instanceMatrix.needsUpdate = true;
+    scene.add(dashXInstances, dashZInstances);
 
     const buildingMaterials = [
       new THREE.MeshStandardMaterial({ color: 0xb9aa98, roughness: 0.86 }),
@@ -466,22 +482,43 @@ export default function WorldExperience() {
     // Street furniture and warm pools of light.
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x30363b, metalness: 0.7, roughness: 0.35 });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xffdba5, emissive: 0xffad5b, emissiveIntensity: 1.8 });
+    // Street furniture repeats across the whole map; instance it instead of
+    // submitting hundreds of separate pole, arm and lamp draw calls.
+    const streetlightCount = 11 * 2 * 11;
+    const poleInstances = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.11, 5.6, 8), poleMat, streetlightCount);
+    const armInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 0.09, 0.09), poleMat, streetlightCount);
+    const lampInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.48, 0.16, 0.3), lampMat, streetlightCount);
+    const streetlightDummy = new THREE.Object3D();
+    let streetlightIndex = 0;
     for (let i = -5; i <= 5; i++) {
       for (const side of [-1, 1]) {
         const x = i * 44 + side * 11.2;
         for (let z = -220; z <= 220; z += 44) {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 5.6, 8), poleMat);
-          pole.position.set(x, 2.8, z);
-          pole.castShadow = true;
-          scene.add(pole);
-          const arm = addBox(scene, x + side * 0.55, 5.45, z, 1.1, 0.09, 0.09, poleMat, false);
-          arm.rotation.z = side * -0.06;
-          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.3), lampMat);
-          lamp.position.set(x + side * 1.0, 5.35, z);
-          scene.add(lamp);
+          streetlightDummy.position.set(x, 2.8, z);
+          streetlightDummy.rotation.set(0, 0, 0);
+          streetlightDummy.scale.set(1, 1, 1);
+          streetlightDummy.updateMatrix();
+          poleInstances.setMatrixAt(streetlightIndex, streetlightDummy.matrix);
+          streetlightDummy.position.set(x + side * 0.55, 5.45, z);
+          streetlightDummy.rotation.z = side * -0.06;
+          streetlightDummy.updateMatrix();
+          armInstances.setMatrixAt(streetlightIndex, streetlightDummy.matrix);
+          streetlightDummy.position.set(x + side * 1.0, 5.35, z);
+          streetlightDummy.rotation.set(0, 0, 0);
+          streetlightDummy.updateMatrix();
+          lampInstances.setMatrixAt(streetlightIndex, streetlightDummy.matrix);
+          streetlightIndex++;
         }
       }
     }
+    for (const instances of [poleInstances, armInstances, lampInstances]) {
+      instances.count = streetlightIndex;
+      instances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      instances.instanceMatrix.needsUpdate = true;
+      instances.castShadow = false;
+      instances.receiveShadow = true;
+    }
+    scene.add(poleInstances, armInstances, lampInstances);
 
     // Low-density ambient traffic follows the long east-west avenue.
     const parkedCars = [
