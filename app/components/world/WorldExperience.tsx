@@ -635,10 +635,69 @@ export default function WorldExperience() {
     window.addEventListener("blur", onBlur);
 
     const waterMaterial = water.material as THREE.MeshStandardMaterial;
+
+    // Distant soft cloud clusters add depth without casting expensive shadows.
+    const cloudGeometry = new THREE.SphereGeometry(1, 8, 6);
+    const cloudMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf0d9c8, roughness: 1, transparent: true, opacity: 0.34,
+      depthWrite: false,
+    });
+    const clouds: THREE.Group[] = [];
+    for (let i = 0; i < 12; i++) {
+      const cloud = new THREE.Group();
+      const width = 7 + (i % 4) * 2.5;
+      for (let part = 0; part < 4; part++) {
+        const puff = new THREE.Mesh(cloudGeometry, cloudMaterial);
+        puff.position.set((part - 1.5) * width * 0.34, Math.sin(part * 2.1 + i) * 1.1, Math.cos(part * 1.7) * 2);
+        puff.scale.set(width * (0.34 + (part % 2) * 0.12), 1.6 + (part % 3) * 0.45, 2.8);
+        cloud.add(puff);
+      }
+      cloud.position.set(-260 + (i * 97) % 520, 48 + (i % 3) * 9, -230 + (i * 61) % 460);
+      scene.add(cloud);
+      clouds.push(cloud);
+    }
+
+    // A small cloud of ambient motes follows the player; positions are recycled in-place.
+    const moteCount = 220;
+    const motePositions = new Float32Array(moteCount * 3);
+    const moteDrift = new Float32Array(moteCount);
+    for (let i = 0; i < moteCount; i++) {
+      motePositions[i * 3] = (Math.random() - 0.5) * 34;
+      motePositions[i * 3 + 1] = Math.random() * 12 + 1;
+      motePositions[i * 3 + 2] = (Math.random() - 0.5) * 34;
+      moteDrift[i] = 0.25 + Math.random() * 0.55;
+    }
+    const moteGeometry = new THREE.BufferGeometry();
+    moteGeometry.setAttribute("position", new THREE.BufferAttribute(motePositions, 3));
+    const moteMaterial = new THREE.PointsMaterial({
+      color: 0xffd8ad, size: 0.12, transparent: true, opacity: 0.28,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    const motes = new THREE.Points(moteGeometry, moteMaterial);
+    motes.frustumCulled = false;
+    scene.add(motes);
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.04);
       const elapsed = clock.elapsedTime;
+      clouds.forEach((cloud, index) => {
+        cloud.position.x += delta * (0.7 + (index % 3) * 0.18);
+        if (cloud.position.x > 330) cloud.position.x = -330;
+      });
+      const moteAttribute = moteGeometry.getAttribute("position") as THREE.BufferAttribute;
+      const positions = moteAttribute.array as Float32Array;
+      for (let i = 0; i < moteCount; i++) {
+        const offset = i * 3;
+        positions[offset + 1] += delta * moteDrift[i];
+        positions[offset] += Math.sin(elapsed * 0.35 + i) * delta * 0.12;
+        if (positions[offset + 1] > 13) {
+          positions[offset] = (Math.random() - 0.5) * 34;
+          positions[offset + 1] = 0.8;
+          positions[offset + 2] = (Math.random() - 0.5) * 34;
+        }
+      }
+      moteAttribute.needsUpdate = true;
+      motes.position.set(avatar.root.position.x, 0, avatar.root.position.z);
       // Gentle wind keeps foliage alive without adding extra lights or draw calls.
       windTrees.forEach((tree, index) => {
         tree.rotation.z = Math.sin(elapsed * 0.72 + index * 0.61) * 0.018;
@@ -731,6 +790,10 @@ export default function WorldExperience() {
         THREE.MathUtils.lerp(0.9, 0.62, daylight),
       );
       hemi.intensity = 0.32 + daylight * 1.72;
+      cloudMaterial.color.copy(skyColor).lerp(new THREE.Color(0xffffff), 0.35);
+      cloudMaterial.opacity = 0.12 + daylight * 0.25;
+      moteMaterial.opacity = 0.12 + daylight * 0.22;
+      moteMaterial.color.setHex(daylight > 0.35 ? 0xffd8ad : 0xa8c8ed);
       coolFill.intensity = 0.22 + (1 - daylight) * 0.7;
       windows.emissiveIntensity = 0.18 + (1 - daylight) * 1.55;
       lampMat.emissiveIntensity = 0.25 + (1 - daylight) * 2.6;
