@@ -686,7 +686,6 @@ export default function WorldExperience() {
     const benchWood = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 0.82 });
     const binMat = new THREE.MeshStandardMaterial({ color: 0x526b68, metalness: 0.38, roughness: 0.72 });
     const shelterGlass = new THREE.MeshPhysicalMaterial({ color: 0x9bb8bd, roughness: 0.22, metalness: 0.08, transparent: true, opacity: 0.34, side: THREE.DoubleSide });
-    const signMat = new THREE.MeshStandardMaterial({ color: 0xe4e0d1, roughness: 0.72 });
     const signalRed = new THREE.MeshStandardMaterial({ color: 0x641f20, emissive: 0xff2424, emissiveIntensity: 0.65 });
     const signalAmber = new THREE.MeshStandardMaterial({ color: 0x6b4b19, emissive: 0xffa51e, emissiveIntensity: 0.55 });
     const signalGreen = new THREE.MeshStandardMaterial({ color: 0x174d31, emissive: 0x25df75, emissiveIntensity: 0.65 });
