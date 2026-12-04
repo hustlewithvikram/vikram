@@ -186,6 +186,7 @@ function createAvatar(scene: THREE.Scene) {
 export default function WorldExperience() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
+  const [sprinting, setSprinting] = useState(false);
   const inputRef = useRef({
     keys: {} as Record<string, boolean>,
     joystickX: 0,
@@ -195,6 +196,7 @@ export default function WorldExperience() {
     zoom: 8.5,
     touches: new Map<number, { x: number; y: number; role: "move" | "look" }>(),
     mouseLooking: false,
+    sprinting: false,
     lastMouseX: 0,
     lastMouseY: 0,
   });
@@ -463,8 +465,8 @@ export default function WorldExperience() {
         const dy = event.clientY - input.lastMouseY;
         input.lastMouseX = event.clientX;
         input.lastMouseY = event.clientY;
-        input.cameraYaw -= dx * 0.006;
-        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.004, -0.12, 0.72);
+        input.cameraYaw -= dx * 0.007;
+        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005, -0.18, 0.78);
         return;
       }
       const touch = input.touches.get(event.pointerId);
@@ -484,8 +486,8 @@ export default function WorldExperience() {
       } else {
         const dx = event.clientX - touch.x;
         const dy = event.clientY - touch.y;
-        input.cameraYaw -= dx * 0.006;
-        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.004, -0.12, 0.72);
+        input.cameraYaw -= dx * 0.007;
+        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005, -0.18, 0.78);
         input.touches.set(event.pointerId, { ...touch, x: event.clientX, y: event.clientY });
       }
     };
@@ -539,21 +541,23 @@ export default function WorldExperience() {
       if (move.lengthSq() > 1) move.normalize();
 
       if (moving) {
-        const speed = keys.shift ? 10.5 : 6.2;
+        const speed = keys.shift || input.sprinting ? 11.5 : 7.2;
         const nextPosition = avatar.root.position.clone().addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
-        const playerBounds = new THREE.Box3(
-          new THREE.Vector3(nextPosition.x - 0.42, 0.05, nextPosition.z - 0.42),
-          new THREE.Vector3(nextPosition.x + 0.42, 2.15, nextPosition.z + 0.42),
-        );
-        if (!buildingColliders.some((collider) => collider.intersectsBox(playerBounds))) {
-          avatar.root.position.x = nextPosition.x;
-          avatar.root.position.z = nextPosition.z;
-        }
+        const collidesAt = (x: number, z: number) => {
+          const playerBounds = new THREE.Box3(
+            new THREE.Vector3(x - 0.42, 0.05, z - 0.42),
+            new THREE.Vector3(x + 0.42, 2.15, z + 0.42),
+          );
+          return buildingColliders.some((collider) => collider.intersectsBox(playerBounds));
+        };
+        // Resolve each axis independently so the player can slide along walls.
+        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
+        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
         const facing = Math.atan2(-move.x, -move.z);
         avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
-        walkPhase += delta * (keys.shift ? 13 : 9);
+        walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
 
       avatar.legPivots[0].rotation.x = moving ? Math.sin(walkPhase) * 0.65 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
@@ -601,13 +605,26 @@ export default function WorldExperience() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-[#171d25]">
       <div ref={mountRef} className="absolute inset-0 touch-none" aria-label="Free-roam 3D city" />
-      <div className="pointer-events-none fixed bottom-12 left-6 z-10 hidden h-[128px] w-[128px] rounded-full border border-white/25 bg-black/20 shadow-[0_8px_32px_rgba(0,0,0,0.24)] backdrop-blur-sm md:hidden">
-        <div className="absolute inset-[13px] rounded-full border border-white/10" />
-        <div
-          className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/65 bg-white/55 shadow-lg"
+      <div className="pointer-events-none fixed bottom-12 left-6 z-10 h-[128px] w-[128px] rounded-full border border-white/30 bg-black/20 shadow-[0_8px_32px_rgba(0,0,0,0.28)] backdrop-blur-md md:hidden">
+        <div className="absolute inset-[13px] rounded-full border border-white/15" />
+        <div className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/70 bg-white/60 shadow-lg"
           style={{ transform: "translate(calc(-50% + " + stick.dx + "px), calc(-50% + " + stick.dy + "px))" }}
         />
       </div>
+      <button
+        type="button"
+        aria-label="Hold to sprint"
+        className="fixed bottom-[4.5rem] right-8 z-20 flex h-[68px] w-[68px] touch-none items-center justify-center rounded-full border border-white/40 bg-black/35 text-white shadow-[0_8px_28px_rgba(0,0,0,0.3)] backdrop-blur-md transition-transform active:scale-95 md:hidden"
+        style={{ backgroundColor: sprinting ? "rgba(255,190,120,0.72)" : "rgba(0,0,0,0.35)" }}
+        onPointerDown={(event) => { event.preventDefault(); inputRef.current.sprinting = true; setSprinting(true); }}
+        onPointerUp={() => { inputRef.current.sprinting = false; setSprinting(false); }}
+        onPointerCancel={() => { inputRef.current.sprinting = false; setSprinting(false); }}
+        onPointerLeave={() => { inputRef.current.sprinting = false; setSprinting(false); }}
+      >
+        <svg viewBox="0 0 24 24" className="h-8 w-8 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M13 2 4.5 13h6l-.5 9L19.5 10h-6z" />
+        </svg>
+      </button>
     </main>
   );
 }
