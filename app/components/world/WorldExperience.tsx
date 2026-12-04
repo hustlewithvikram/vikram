@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -43,9 +44,15 @@ function createBuilding(
   const doorWidth = Math.min(2.2, width * 0.3);
   const doorHeight = 2.65;
   const wallMaterial = materials[seed % materials.length];
+  const wallGeometries: THREE.BufferGeometry[] = [];
   const addWall = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
-    const segment = addBox(scene, px, py, pz, sx, sy, sz, wallMaterial);
-    buildingColliders.push(new THREE.Box3().setFromObject(segment));
+    const geometry = new THREE.BoxGeometry(sx, sy, sz);
+    geometry.translate(px, py, pz);
+    wallGeometries.push(geometry);
+    buildingColliders.push(new THREE.Box3(
+      new THREE.Vector3(px - sx / 2, py - sy / 2, pz - sz / 2),
+      new THREE.Vector3(px + sx / 2, py + sy / 2, pz + sz / 2),
+    ));
   };
   // Build a hollow shell with a real ground-floor entrance instead of a solid block.
   addWall(x - width / 2 + wall / 2, height / 2, z, wall, height, depth);
@@ -55,16 +62,20 @@ function createBuilding(
   addWall(x - doorWidth / 2 - frontWidth / 2, height / 2, z + depth / 2 - wall / 2, frontWidth, height, wall);
   addWall(x + doorWidth / 2 + frontWidth / 2, height / 2, z + depth / 2 - wall / 2, frontWidth, height, wall);
   if (height > doorHeight) addWall(x, doorHeight + (height - doorHeight) / 2, z + depth / 2 - wall / 2, doorWidth, height - doorHeight, wall);
-  const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(width - wall * 2, 0.18, depth - wall * 2), new THREE.MeshStandardMaterial({ color: 0x71695f, roughness: 0.92 }));
-  interiorFloor.position.set(x, 0.02, z);
-  interiorFloor.receiveShadow = true;
-  scene.add(interiorFloor);
-  const ceiling = addBox(scene, x, 3.12, z, width - wall * 2, 0.16, depth - wall * 2, new THREE.MeshStandardMaterial({ color: 0x8b857c, roughness: 0.95 }), false);
-  ceiling.receiveShadow = true;
-
-  const roof = addBox(scene, x, height + 0.12, z, width + 0.28, 0.24, depth + 0.28,
-    new THREE.MeshStandardMaterial({ color: 0x4a4b4d, roughness: 0.9 }));
-  roof.castShadow = false;
+  // The ground plane already provides the interior floor. Merge the shell and roof
+  // into one static mesh per building to avoid thousands of individual draw calls.
+  const roofGeometry = new THREE.BoxGeometry(width + 0.28, 0.24, depth + 0.28);
+  roofGeometry.translate(x, height + 0.12, z);
+  wallGeometries.push(roofGeometry);
+  const mergedShell = mergeGeometries(wallGeometries, false);
+  wallGeometries.forEach((geometry) => geometry.dispose());
+  if (mergedShell) {
+    mergedShell.computeBoundingSphere();
+    const shell = new THREE.Mesh(mergedShell, wallMaterial);
+    shell.castShadow = false;
+    shell.receiveShadow = true;
+    scene.add(shell);
+  }
 
   // Shared instanced facade details add architectural variety without thousands of draw calls.
   const dummy = new THREE.Object3D();
@@ -135,17 +146,8 @@ function createBuilding(
     }
   }
 
-  // Rooftop equipment gives each block a distinct silhouette.
-  const unitCount = 1 + (seed % 3);
-  for (let i = 0; i < unitCount; i++) {
-    const unit = addBox(scene,
-      x + (i - (unitCount - 1) / 2) * 1.6,
-      height + 0.85,
-      z - depth * 0.12,
-      1.05, 1.35, 1.1,
-      new THREE.MeshStandardMaterial({ color: 0x777a7b, roughness: 0.8 }));
-    unit.castShadow = false;
-  }
+  // Rooftop machinery is omitted from distant procedural blocks to keep the
+  // environment lightweight; facade silhouettes carry the architectural detail.
 }
 
 function createTree(scene: THREE.Scene, x: number, z: number, scale: number, trunkMat: THREE.Material, leafMat: THREE.Material) {
@@ -259,10 +261,11 @@ export default function WorldExperience() {
     scene.fog = fog;
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 500);
     cameraRef.current=camera;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    rendererRef.current = renderer;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.5));
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
+    rendererRef.current = renderer;
+    pixelRatioCapRef.current = isMobile ? 0.9 : 1.15;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -281,7 +284,9 @@ export default function WorldExperience() {
     sun.position.set(-75, 100, 55);
     sun.castShadow = true;
     sunLightRef.current = sun;
-    sun.shadow.mapSize.set(isMobile ? 768 : 1536, isMobile ? 768 : 1536);
+    sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+    // Update the moving sun's shadow map at a lower cadence than the main frame loop.
+    sun.shadow.autoUpdate = false;
     sun.shadow.camera.left = -78;
     sun.shadow.camera.right = 78;
     sun.shadow.camera.top = 78;
@@ -961,7 +966,8 @@ export default function WorldExperience() {
     const renderer = rendererRef.current;
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
-    const ratio = graphicsQuality === "performance" ? 0.85 : graphicsQuality === "high" ? 1.5 : 1.1;
+    const isMobile = window.matchMedia("(max-width: 699px)").matches;
+    const ratio = graphicsQuality === "performance" ? 0.75 : graphicsQuality === "high" ? (isMobile ? 1.0 : 1.3) : (isMobile ? 0.9 : 1.15);
     pixelRatioCapRef.current=ratio;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
