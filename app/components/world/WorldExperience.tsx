@@ -173,152 +173,32 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
 }
 
 function createAvatar(scene: THREE.Scene) {
-  const root = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0x9b6248, roughness: 0.78 });
-  const skinLight = new THREE.MeshStandardMaterial({ color: 0xb77b5d, roughness: 0.76 });
-  const shirt = new THREE.MeshStandardMaterial({ color: 0x343d3d, roughness: 0.92 });
-  const fabric = new THREE.MeshStandardMaterial({ color: 0x596052, roughness: 0.96 });
-  const pants = new THREE.MeshStandardMaterial({ color: 0x343b37, roughness: 0.94 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x202725, roughness: 0.9 });
-  const armor = new THREE.MeshStandardMaterial({ color: 0x414a45, roughness: 0.82, metalness: 0.08 });
-  const straps = new THREE.MeshStandardMaterial({ color: 0x242b29, roughness: 0.9 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: 0x181d1c, roughness: 0.94 });
-  const hair = new THREE.MeshStandardMaterial({ color: 0x171513, roughness: 0.96 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x171412, roughness: 0.55 });
-  const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xd8d0bd, roughness: 0.65 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x85877a, metalness: 0.62, roughness: 0.42 });
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, parent = root, position?: [number, number, number], scale?: [number, number, number]) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    if (position) mesh.position.set(...position);
-    if (scale) mesh.scale.set(...scale);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-  const sphere = (material: THREE.Material, position: [number, number, number], scale: [number, number, number], segments = 16) =>
-    add(new THREE.SphereGeometry(1, segments, Math.max(10, Math.floor(segments * 0.75))), material, root, position, scale);
-  const capsule = (material: THREE.Material, radius: number, length: number, position: [number, number, number], parent = root) => {
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 5, 10), material);
-    mesh.position.set(...position);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  };
-
-  // Torso, layered clothing and a fitted tactical vest.
-  const torso = capsule(shirt, 0.34, 0.56, [0, 1.28, 0]);
-  torso.scale.set(1.08, 1, 0.72);
-  sphere(shirt, [0, 1.55, 0], [0.39, 0.24, 0.27]);
-  add(new THREE.BoxGeometry(0.58, 0.48, 0.18), armor, root, [0, 1.28, 0.205]);
-  add(new THREE.BoxGeometry(0.19, 0.29, 0.035), dark, root, [-0.19, 1.3, 0.315]);
-  add(new THREE.BoxGeometry(0.19, 0.29, 0.035), dark, root, [0.19, 1.3, 0.315]);
-  for (const x of [-0.29, 0.29]) {
-    const strap = add(new THREE.BoxGeometry(0.105, 0.56, 0.09), straps, root, [x, 1.43, 0.015]);
-    strap.rotation.z = x < 0 ? -0.12 : 0.12;
-  }
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 3; col++) {
-      add(new THREE.BoxGeometry(0.13, 0.12, 0.055), fabric, root,
-        [-0.2 + col * 0.2, 1.16 + row * 0.16, 0.32]);
-    }
-  }
-  add(new THREE.BoxGeometry(0.66, 0.12, 0.34), straps, root, [0, 0.91, 0]);
-  for (const x of [-0.25, 0.25]) {
-    add(new THREE.BoxGeometry(0.08, 0.14, 0.08), metal, root, [x, 0.91, 0.19]);
-  }
-
-  // Neck and shaped head with ears, jaw, nose, brows and readable eyes.
-  capsule(skin, 0.115, 0.18, [0, 1.78, 0]);
-  const head = new THREE.Group();
-  head.position.set(0, 2.02, 0.015);
-  root.add(head);
-  const face = add(new THREE.SphereGeometry(1, 24, 20), skinLight, head, [0, 0, 0], [0.235, 0.29, 0.205]);
-  face.castShadow = true;
-  add(new THREE.SphereGeometry(1, 16, 12), skin, head, [0, -0.105, 0.055], [0.19, 0.16, 0.18]);
-  for (const side of [-1, 1]) {
-    add(new THREE.SphereGeometry(0.065, 12, 10), skinLight, head, [side * 0.225, -0.015, 0], [0.55, 1, 0.65]);
-    add(new THREE.SphereGeometry(0.047, 12, 10), eyeWhite, head, [side * 0.09, 0.035, 0.18], [1, 0.7, 0.5]);
-    add(new THREE.SphereGeometry(0.024, 10, 8), eyeMat, head, [side * 0.09, 0.035, 0.2], [1, 1, 0.7]);
-    const brow = add(new THREE.CapsuleGeometry(0.018, 0.075, 3, 6), hair, head, [side * 0.09, 0.095, 0.18]);
-    brow.rotation.z = side * -0.12;
-  }
-  add(new THREE.ConeGeometry(0.045, 0.13, 8), skin, head, [0, -0.005, 0.205]);
-  add(new THREE.CapsuleGeometry(0.012, 0.065, 3, 6), dark, head, [0, -0.17, 0.17]);
-  // Close-cropped hair cap and back hairline.
-  add(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), hair, head, [0, 0.105, -0.005], [0.245, 0.23, 0.22]);
-  add(new THREE.BoxGeometry(0.36, 0.11, 0.08), hair, head, [0, 0.16, -0.15]);
-
-  const armPivots: THREE.Group[] = [];
-  const forearmPivots: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const arm = new THREE.Group();
-    arm.position.set(side * 0.39, 1.53, 0);
-    root.add(arm);
-    const upper = capsule(shirt, 0.135, 0.31, [0, -0.205, 0], arm);
-    upper.rotation.z = side * -0.06;
-    add(new THREE.SphereGeometry(0.145, 14, 12), fabric, arm, [0, -0.08, 0]);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.43;
-    arm.add(elbow);
-    capsule(skin, 0.105, 0.08, [0, 0, 0], elbow);
-    capsule(fabric, 0.105, 0.29, [0, -0.19, 0], elbow);
-    add(new THREE.BoxGeometry(0.22, 0.12, 0.23), armor, elbow, [0, -0.19, 0.01]);
-    const glove = capsule(dark, 0.09, 0.09, [0, -0.39, 0.015], elbow);
-    glove.scale.set(1, 0.9, 1.12);
-    add(new THREE.SphereGeometry(0.085, 12, 10), skin, elbow, [0, -0.48, 0.025], [0.9, 0.75, 0.85]);
-    armPivots.push(arm);
-    forearmPivots.push(elbow);
-  }
-
-  const legPivots: THREE.Group[] = [];
-  const kneePivots: THREE.Group[] = [];
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
-    leg.position.set(side * 0.18, 0.84, 0);
-    root.add(leg);
-    capsule(pants, 0.17, 0.32, [0, -0.2, 0], leg);
-    const knee = new THREE.Group();
-    knee.position.y = -0.42;
-    leg.add(knee);
-    capsule(pants, 0.125, 0.32, [0, -0.18, 0], knee);
-    add(new THREE.BoxGeometry(0.23, 0.19, 0.13), armor, knee, [0, -0.08, 0.105]);
-    add(new THREE.BoxGeometry(0.16, 0.12, 0.11), straps, knee, [0, -0.08, 0.18]);
-    const boot = add(new THREE.BoxGeometry(0.25, 0.17, 0.39), bootMat, knee, [0, -0.42, 0.055]);
-    boot.rotation.x = -0.035;
-    add(new THREE.BoxGeometry(0.26, 0.045, 0.4), dark, knee, [0, -0.51, 0.055]);
-    legPivots.push(leg);
-    kneePivots.push(knee);
-  }
-
-  // Utility backpack, shoulder straps, side pouches and compact radio.
-  add(new THREE.BoxGeometry(0.48, 0.58, 0.24), dark, root, [0, 1.35, -0.29]);
-  add(new THREE.BoxGeometry(0.38, 0.22, 0.12), fabric, root, [0, 1.62, -0.31]);
-  for (const side of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.14, 0.25, 0.16), straps, root, [side * 0.31, 1.23, -0.04]);
-  }
-  add(new THREE.BoxGeometry(0.12, 0.2, 0.08), metal, root, [0.34, 1.48, 0.03]);
-  root.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
-    }
-  });
-  scene.add(root);
-  return { root, torso, head, armPivots, forearmPivots, legPivots, kneePivots };
+ const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xa96f52,roughness:.82}),skinLight=new THREE.MeshStandardMaterial({color:0xc58a6b,roughness:.8}),tee=new THREE.MeshStandardMaterial({color:0x477b83,roughness:.94}),teeDark=new THREE.MeshStandardMaterial({color:0x345f68,roughness:.94}),jeans=new THREE.MeshStandardMaterial({color:0x293e59,roughness:.96}),seam=new THREE.MeshStandardMaterial({color:0x52677d,roughness:.96}),shoes=new THREE.MeshStandardMaterial({color:0xe3dfd5,roughness:.92}),sole=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.95}),hair=new THREE.MeshStandardMaterial({color:0x211a17,roughness:.96}),eyes=new THREE.MeshStandardMaterial({color:0x211713});
+ const add=(g:THREE.BufferGeometry,m:THREE.Material,p=root,at?:[number,number,number],sc?:[number,number,number])=>{const o=new THREE.Mesh(g,m);if(at)o.position.set(...at);if(sc)o.scale.set(...sc);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
+ const cap=(m:THREE.Material,r:number,l:number,at:[number,number,number],p=root)=>{const o=new THREE.Mesh(new THREE.CapsuleGeometry(r,l,5,12),m);o.position.set(...at);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
+ const torso=cap(tee,.34,.58,[0,1.28,0]);torso.scale.set(1.08,1,.78);add(new THREE.SphereGeometry(1,18,14),tee,root,[0,1.56,0],[.38,.22,.27]);add(new THREE.CylinderGeometry(.12,.13,.2,12),skin,root,[0,1.78,0]);add(new THREE.TorusGeometry(.145,.025,7,20),teeDark,root,[0,1.68,0]);
+ const head=new THREE.Group();head.position.set(0,2.02,.015);root.add(head);add(new THREE.SphereGeometry(1,24,20),skinLight,head,[0,0,0],[.235,.29,.205]);add(new THREE.SphereGeometry(1,18,14),skin,head,[0,-.11,.045],[.19,.15,.18]);
+ for(const side of [-1,1]){add(new THREE.SphereGeometry(.062,12,10),skinLight,head,[side*.228,-.015,0],[.58,1,.7]);add(new THREE.SphereGeometry(.018,10,8),eyes,head,[side*.09,.035,.19],[1,1,.7]);const brow=add(new THREE.CapsuleGeometry(.014,.07,3,6),hair,head,[side*.09,.095,.18]);brow.rotation.z=side*-.1;}
+ add(new THREE.SphereGeometry(.045,12,10),skin,head,[0,-.005,.205],[.8,1.2,.8]);add(new THREE.CapsuleGeometry(.01,.055,3,6),skin,head,[0,-.17,.17]);add(new THREE.SphereGeometry(1,22,14,0,Math.PI*2,0,Math.PI*.56),hair,head,[0,.11,-.005],[.247,.235,.222]);add(new THREE.SphereGeometry(1,16,12),hair,head,[0,.17,.095],[.2,.09,.14]);
+ const armPivots:THREE.Group[]=[],forearmPivots:THREE.Group[]=[];
+ for(const side of [-1,1]){const arm=new THREE.Group();arm.position.set(side*.39,1.53,0);root.add(arm);cap(tee,.135,.28,[0,-.17,0],arm);const elbow=new THREE.Group();elbow.position.y=-.39;arm.add(elbow);cap(skin,.105,.09,[0,0,0],elbow);cap(skin,.095,.3,[0,-.19,0],elbow);add(new THREE.SphereGeometry(.085,12,10),skinLight,elbow,[0,-.4,.025],[.9,.8,.9]);armPivots.push(arm);forearmPivots.push(elbow);}
+ const legPivots:THREE.Group[]=[],kneePivots:THREE.Group[]=[];
+ for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.18,.84,0);root.add(leg);cap(jeans,.17,.34,[0,-.2,0],leg);add(new THREE.BoxGeometry(.018,.42,.025),seam,leg,[side*.105,-.2,.145]);const knee=new THREE.Group();knee.position.y=-.42;leg.add(knee);cap(jeans,.125,.32,[0,-.18,0],knee);const shoe=add(new THREE.BoxGeometry(.25,.15,.37),shoes,knee,[0,-.42,.075]);shoe.rotation.x=-.035;add(new THREE.BoxGeometry(.26,.045,.39),sole,knee,[0,-.51,.075]);add(new THREE.BoxGeometry(.2,.025,.11),seam,knee,[0,-.36,.13]);legPivots.push(leg);kneePivots.push(knee);}
+ root.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=o.receiveShadow=true;});scene.add(root);return{root,torso,head,armPivots,forearmPivots,legPivots,kneePivots};
 }
 export default function WorldExperience() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "audio">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [graphicsQuality, setGraphicsQuality] = useState<"performance" | "balanced" | "high">("balanced");
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
+  const [walkSpeed,setWalkSpeed]=useState(7.2),[runSpeed,setRunSpeed]=useState(11.5),[cameraDistance,setCameraDistance]=useState(8.5),[cameraFov,setCameraFov]=useState(65),[invertLookY,setInvertLookY]=useState(false),[dayCycleMinutes,setDayCycleMinutes]=useState(4),[ambientEffects,setAmbientEffects]=useState(true);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
   const inputRef = useRef({
     keys: {} as Record<string, boolean>,
     joystickX: 0,
@@ -329,7 +209,7 @@ export default function WorldExperience() {
     touches: new Map<number, { x: number; y: number; role: "move" | "look" }>(),
     mouseLooking: false,
     sprinting: false,
-    lookSensitivity: 1,
+    lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:4,ambientEffects:true,
     lastMouseX: 0,
     lastMouseY: 0,
   });
@@ -343,6 +223,7 @@ export default function WorldExperience() {
     const fog = new THREE.Fog(0xd99a79, 90, 290);
     scene.fog = fog;
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 500);
+    cameraRef.current=camera;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     rendererRef.current = renderer;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
@@ -656,7 +537,7 @@ export default function WorldExperience() {
         input.lastMouseX = event.clientX;
         input.lastMouseY = event.clientY;
         input.cameraYaw -= dx * 0.007 * input.lookSensitivity;
-        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005 * input.lookSensitivity, -0.18, 0.78);
+        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005 * input.lookSensitivity * (input.invertLookY ? -1 : 1), -0.18, 0.78);
         return;
       }
       const touch = input.touches.get(event.pointerId);
@@ -677,7 +558,7 @@ export default function WorldExperience() {
         const dx = event.clientX - touch.x;
         const dy = event.clientY - touch.y;
         input.cameraYaw -= dx * 0.007 * input.lookSensitivity;
-        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005 * input.lookSensitivity, -0.18, 0.78);
+        input.cameraPitch = THREE.MathUtils.clamp(input.cameraPitch + dy * 0.005 * input.lookSensitivity * (input.invertLookY ? -1 : 1), -0.18, 0.78);
         input.touches.set(event.pointerId, { ...touch, x: event.clientX, y: event.clientY });
       }
     };
@@ -777,6 +658,7 @@ export default function WorldExperience() {
         }
       }
       moteAttribute.needsUpdate = true;
+      motes.visible=input.ambientEffects;clouds.forEach(cloud=>{cloud.visible=input.ambientEffects;});
       motes.position.set(avatar.root.position.x, 0, avatar.root.position.z);
       // Gentle wind keeps foliage alive without adding extra lights or draw calls.
       windTrees.forEach((tree, index) => {
@@ -809,7 +691,7 @@ export default function WorldExperience() {
       if (move.lengthSq() > 1) move.normalize();
 
       if (moving) {
-        const speed = keys.shift || input.sprinting ? 11.5 : 7.2;
+        const speed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
@@ -832,7 +714,7 @@ export default function WorldExperience() {
         // Resolve each axis independently so the player can slide along walls.
         if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
         if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
-        const facing = Math.atan2(-move.x, -move.z);
+        const facing = Math.atan2(move.x, move.z);
         avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
@@ -851,10 +733,10 @@ export default function WorldExperience() {
       avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
       avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
-      const horizontal = Math.cos(input.cameraPitch) * input.zoom;
+      const horizontal = Math.cos(input.cameraPitch) * input.cameraDistance;
       desiredCamera.set(
         avatar.root.position.x + Math.sin(input.cameraYaw) * horizontal,
-        avatar.root.position.y + 1.6 + Math.sin(input.cameraPitch) * input.zoom + 1.2,
+        avatar.root.position.y + 1.6 + Math.sin(input.cameraPitch) * input.cameraDistance + 1.2,
         avatar.root.position.z + Math.cos(input.cameraYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
@@ -862,7 +744,7 @@ export default function WorldExperience() {
       camera.lookAt(lookTarget);
 
       // One complete cycle takes four minutes: warm sunrise, daylight, sunset and night.
-      const cycle = (clock.elapsedTime / 240) * Math.PI * 2 + 0.85;
+      const cycle = (clock.elapsedTime / (input.dayCycleMinutes * 60)) * Math.PI * 2 + 0.85;
       const sunHeight = Math.sin(cycle);
       const daylight = THREE.MathUtils.clamp((sunHeight + 0.12) / 0.72, 0.035, 1);
       const sunsetBlend = 1 - THREE.MathUtils.clamp(Math.abs(sunHeight - 0.06) / 0.34, 0, 1);
@@ -936,14 +818,15 @@ export default function WorldExperience() {
       });
       renderer.dispose();
       rendererRef.current = null;
-      sunLightRef.current = null;
+      sunLightRef.current = null;cameraRef.current=null;
       if (mount.contains(canvas)) mount.removeChild(canvas);
     };
   }, []);
 
   useEffect(() => {
-    inputRef.current.lookSensitivity = lookSensitivity;
-  }, [lookSensitivity]);
+    Object.assign(inputRef.current,{lookSensitivity,walkSpeed,runSpeed,cameraDistance,cameraFov,invertLookY,dayCycleMinutes,ambientEffects});
+    if(cameraRef.current){cameraRef.current.fov=cameraFov;cameraRef.current.updateProjectionMatrix();}
+  },[lookSensitivity,walkSpeed,runSpeed,cameraDistance,cameraFov,invertLookY,dayCycleMinutes,ambientEffects]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
@@ -960,7 +843,7 @@ export default function WorldExperience() {
     { id: "general" as const, label: "General", detail: "World preferences" },
     { id: "controls" as const, label: "Controls", detail: "Movement and camera" },
     { id: "graphics" as const, label: "Graphics", detail: "Visual quality" },
-    { id: "audio" as const, label: "Audio", detail: "Sound preferences" },
+    { id: "world" as const, label: "World", detail: "Time and atmosphere" },
   ];
 
   return (
@@ -986,8 +869,8 @@ export default function WorldExperience() {
       </button>
       {settingsOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label="World settings" className="flex max-h-[min(680px,90dvh)] w-full max-w-[760px] overflow-hidden rounded-[26px] border border-white/15 bg-[#172029]/90 text-white shadow-[0_24px_100px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
-            <aside className="flex w-[116px] shrink-0 flex-col border-r border-white/10 bg-white/[0.035] p-2 sm:w-[190px] sm:p-4">
+          <section role="dialog" aria-modal="true" aria-label="World settings" className="flex max-h-[min(760px,92dvh)] w-full max-w-[860px] min-w-0 overflow-hidden rounded-[26px] border border-white/15 bg-[#172029]/90 text-white shadow-[0_24px_100px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
+            <aside className="flex w-[68px] shrink-0 flex-col border-r border-white/10 bg-white/[0.035] p-1.5 sm:w-[196px] sm:p-4">
               <div className="mb-5 hidden px-2 pt-2 sm:block">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">World menu</p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight">Settings</h2>
@@ -996,13 +879,13 @@ export default function WorldExperience() {
                 {settingsSections.map((section) => (
                   <button key={section.id} type="button" onClick={() => setSettingsTab(section.id)}
                     aria-current={settingsTab === section.id ? "page" : undefined}
-                    className={`flex min-h-[66px] items-center gap-3 rounded-2xl px-2 text-left transition sm:px-3 ${settingsTab === section.id ? "bg-white/15 text-white shadow-inner" : "text-white/55 hover:bg-white/[0.07] hover:text-white"}`}>
+                    className={`flex min-h-[58px] min-w-0 items-center justify-center gap-2 rounded-2xl px-1.5 text-left transition sm:justify-start sm:px-3 ${settingsTab === section.id ? "bg-white/15 text-white shadow-inner" : "text-white/55 hover:bg-white/[0.07] hover:text-white"}`}>
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.08]">
                       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-none stroke-current" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         {section.id === "general" && <><circle cx="12" cy="12" r="8.5" /><path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.2 5.1 3.2 8.5s-1 6.2-3.2 8.5c-2.2-2.3-3.2-5.1-3.2-8.5s1-6.2 3.2-8.5Z" /></>}
                         {section.id === "controls" && <><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-.7 2.2a2 2 0 0 1-3.2 1l-2-1.5h-1.8l-2 1.5a2 2 0 0 1-3.2-1l-.7-2.2A4 4 0 0 1 7 8Z" /><path d="M8 11v3m-1.5-1.5h3M16 11.5h.01M18 13.5h.01" /></>}
                         {section.id === "graphics" && <><rect x="3.5" y="4" width="17" height="13" rx="2" /><path d="M8 21h8m-4-4v4m-5-12h10m-10 3h6" /></>}
-                        {section.id === "audio" && <><path d="M4 10v4h4l5 4V6l-5 4H4Z" /><path d="M17 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11" /></>}
+                        {section.id === "world" && <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v8.5l5.5 3.2" /></>}
                       </svg>
                     </span>
                     <span className="hidden min-w-0 sm:block">
@@ -1014,11 +897,11 @@ export default function WorldExperience() {
               </nav>
               <div className="mt-auto hidden px-2 pb-2 text-[10px] text-white/35 sm:block">CITY EXPERIENCE</div>
             </aside>
-            <div className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-7">
+            <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-7">
               <div className="mb-6 flex items-start justify-between gap-4">
-                <div>
+                <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">Preferences</p>
-                  <h3 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">{settingsSections.find((section) => section.id === settingsTab)?.label}</h3>
+                  <h3 className="mt-1 break-words text-xl font-semibold tracking-tight sm:text-2xl">{settingsSections.find((section) => section.id === settingsTab)?.label}</h3>
                   <p className="mt-1 text-xs text-white/45">{settingsSections.find((section) => section.id === settingsTab)?.detail}</p>
                 </div>
                 <button type="button" aria-label="Close settings" onClick={() => setSettingsOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.07] text-white/70 hover:bg-white/15">
@@ -1051,6 +934,15 @@ export default function WorldExperience() {
                     <input aria-label="Camera sensitivity" type="range" min="0.4" max="2" step="0.1" value={lookSensitivity} onChange={(event) => setLookSensitivity(Number(event.target.value))} className="mt-5 w-full accent-white" />
                     <div className="mt-1 flex justify-between text-[10px] text-white/35"><span>Slow</span><span>Fast</span></div>
                   </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Walking speed</p><p className="mt-1 text-xs text-white/45">Normal movement pace</p></div><span className="text-xs tabular-nums text-white/65">{walkSpeed.toFixed(1)}</span></div><input aria-label="Walking speed" type="range" min="3" max="12" step=".5" value={walkSpeed} onChange={e=>setWalkSpeed(Number(e.target.value))} className="mt-4 w-full accent-white" />
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Running speed</p><p className="mt-1 text-xs text-white/45">Hold Shift or sprint</p></div><span className="text-xs tabular-nums text-white/65">{runSpeed.toFixed(1)}</span></div><input aria-label="Running speed" type="range" min="6" max="18" step=".5" value={runSpeed} onChange={e=>setRunSpeed(Number(e.target.value))} className="mt-4 w-full accent-white" />
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Camera distance</p><p className="mt-1 text-xs text-white/45">Adjust follow-camera distance</p></div><span className="text-xs tabular-nums text-white/65">{cameraDistance.toFixed(1)}</span></div><input aria-label="Camera distance" type="range" min="5" max="15" step=".5" value={cameraDistance} onChange={e=>setCameraDistance(Number(e.target.value))} className="mt-4 w-full accent-white" />
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Field of view</p><p className="mt-1 text-xs text-white/45">Wider view shows more of the city</p></div><span className="text-xs tabular-nums text-white/65">{cameraFov}°</span></div><input aria-label="Camera field of view" type="range" min="50" max="85" value={cameraFov} onChange={e=>setCameraFov(Number(e.target.value))} className="mt-4 w-full accent-white" />
+                  </div>
+                  <label className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Invert vertical look</span><span className="mt-1 block text-xs text-white/45">Reverse vertical camera movement.</span></span><input type="checkbox" checked={invertLookY} onChange={e=>setInvertLookY(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
                   <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Movement keys</p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/70">{["W","A","S","D","SHIFT"].map((key) => <kbd key={key} className="rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5">{key}</kbd>)}</div>
@@ -1075,13 +967,10 @@ export default function WorldExperience() {
                   </label>
                 </div>
               )}
-              {settingsTab === "audio" && (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
-                  <p className="text-sm font-medium">Audio</p>
-                  <p className="mt-1 text-xs leading-relaxed text-white/45">Ambient and gameplay audio are not enabled in this build yet. This section is reserved for audio controls.</p>
-                  <span className="mt-4 inline-flex rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] text-white/45">Coming later</span>
-                </div>
-              )}
+              {settingsTab === "world" && <div className="space-y-4">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Day and night cycle</p><p className="mt-1 text-xs text-white/45">Duration of one full sunrise-to-night cycle.</p></div><span className="text-xs tabular-nums text-white/70">{dayCycleMinutes} min</span></div><input aria-label="Day and night cycle duration" type="range" min="2" max="20" value={dayCycleMinutes} onChange={e=>setDayCycleMinutes(Number(e.target.value))} className="mt-5 w-full accent-white" /></div>
+                <label className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Ambient atmosphere</span><span className="mt-1 block text-xs text-white/45">Toggle drifting clouds and floating particles.</span></span><input type="checkbox" checked={ambientEffects} onChange={e=>setAmbientEffects(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
+              </div>}}
             </div>
           </section>
         </div>
