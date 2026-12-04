@@ -244,7 +244,7 @@ function createBuilding(
       addProp(unitBox, darkMat, -width * 0.18 + side * 0.72, 0.2, depth * 0.12, 0.07, 0.4, 0.07);
     }
     scene.add(interior);
-    // Keep shared geometries alive for this scene; they are reused by every furnished interior.
+    // Reuse the primitive geometries across all props within this furnished interior.
   }
 
   // Rooftop machinery is omitted from distant procedural blocks to keep the
