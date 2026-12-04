@@ -538,45 +538,101 @@ export default function WorldExperience() {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // A connected street grid makes the city explorable in every direction.
+    // Build the street network from straight road segments and explicit junction
+    // squares. No perpendicular road planes or sidewalk strips overlap each other.
     const asphalt = new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.82, metalness: 0.035 });
     const pavement = new THREE.MeshStandardMaterial({ color: 0xc2b49f, roughness: 0.9 });
     const lanePaint = new THREE.MeshStandardMaterial({ color: 0xe5d2a6, emissive: 0x392a16, emissiveIntensity: 0.12 });
-    // Batch the hundreds of repeated lane dashes into two GPU instanced draws.
+    const roadGeometries: THREE.BufferGeometry[] = [];
+    const pavementGeometries: THREE.BufferGeometry[] = [];
+    const addGroundPatch = (target: THREE.BufferGeometry[], width: number, depth: number, x: number, z: number, y: number) => {
+      const geometry = new THREE.PlaneGeometry(width, depth);
+      geometry.rotateX(-Math.PI / 2);
+      geometry.translate(x, y, z);
+      target.push(geometry);
+    };
+    const roadWidth = 15;
+    const sidewalkWidth = 2.8;
+    const sidewalkOffset = roadWidth / 2 + sidewalkWidth / 2;
+    const roadBounds = -310;
+    const junctionHalf = roadWidth / 2;
+    const sidewalkJunctionHalf = roadWidth / 2 + sidewalkWidth;
+    const roadCenters = Array.from({ length: 13 }, (_, index) => (index - 6) * 44);
+    const segmentRanges = (halfGap: number) => {
+      const ranges: [number, number][] = [];
+      let cursor = roadBounds;
+      for (const center of roadCenters) {
+        const start = center - halfGap;
+        const finish = center + halfGap;
+        if (start > cursor) ranges.push([cursor, start]);
+        cursor = finish;
+      }
+      if (cursor < -roadBounds) ranges.push([cursor, -roadBounds]);
+      return ranges;
+    };
+    const roadRanges = segmentRanges(junctionHalf);
+    const sidewalkRanges = segmentRanges(sidewalkJunctionHalf);
+    // Straight north/south and east/west road runs terminate exactly at junction edges.
+    for (const center of roadCenters) {
+      for (const [from, to] of roadRanges) {
+        addGroundPatch(roadGeometries, roadWidth, to - from, center, (from + to) / 2, 0);
+        addGroundPatch(roadGeometries, to - from, roadWidth, (from + to) / 2, center, 0);
+      }
+      // Each sidewalk run is split at every cross street instead of crossing over it.
+      for (const side of [-1, 1]) {
+        const offset = center + side * sidewalkOffset;
+        for (const [from, to] of sidewalkRanges) {
+          addGroundPatch(pavementGeometries, sidewalkWidth, to - from, offset, (from + to) / 2, 0.015);
+          addGroundPatch(pavementGeometries, to - from, sidewalkWidth, (from + to) / 2, offset, 0.015);
+        }
+      }
+    }
+    // A single square per intersection joins the four road approaches cleanly.
+    for (const x of roadCenters) {
+      for (const z of roadCenters) {
+        addGroundPatch(roadGeometries, roadWidth, roadWidth, x, z, 0);
+        // Four distinct sidewalk corner pads meet at the exact outside corners.
+        for (const sideX of [-1, 1]) {
+          for (const sideZ of [-1, 1]) {
+            addGroundPatch(pavementGeometries, sidewalkWidth, sidewalkWidth,
+              x + sideX * sidewalkOffset, z + sideZ * sidewalkOffset, 0.015);
+          }
+        }
+      }
+    }
+    const roadGeometry = mergeGeometries(roadGeometries, false);
+    roadGeometries.forEach((geometry) => geometry.dispose());
+    if (roadGeometry) {
+      roadGeometry.computeBoundingSphere();
+      const roadNetwork = new THREE.Mesh(roadGeometry, asphalt);
+      roadNetwork.receiveShadow = true;
+      scene.add(roadNetwork);
+    }
+    const pavementGeometry = mergeGeometries(pavementGeometries, false);
+    pavementGeometries.forEach((geometry) => geometry.dispose());
+    if (pavementGeometry) {
+      pavementGeometry.computeBoundingSphere();
+      const pavementNetwork = new THREE.Mesh(pavementGeometry, pavement);
+      pavementNetwork.receiveShadow = true;
+      scene.add(pavementNetwork);
+    }
+
+    // Broken centre markings stop before junctions so they never run through crossings.
     const dashCount = 13 * 45;
     const dashXInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.025, 4.2), lanePaint, dashCount);
     const dashZInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(4.2, 0.025, 0.12), lanePaint, dashCount);
     const dashDummy = new THREE.Object3D();
     let dashIndex = 0;
-    for (let i = -6; i <= 6; i++) {
-      const offset = i * 44;
-      const roadX = new THREE.Mesh(new THREE.PlaneGeometry(15, 620), asphalt);
-      roadX.rotation.x = -Math.PI / 2;
-      roadX.position.set(offset, 0, 0);
-      roadX.receiveShadow = true;
-      scene.add(roadX);
-      const roadZ = new THREE.Mesh(new THREE.PlaneGeometry(620, 15), asphalt);
-      roadZ.rotation.x = -Math.PI / 2;
-      roadZ.position.set(0, 0, offset);
-      roadZ.receiveShadow = true;
-      scene.add(roadZ);
-      for (const side of [-1, 1]) {
-        const curbX = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 620), pavement);
-        curbX.rotation.x = -Math.PI / 2;
-        curbX.position.set(offset + side * 9.1, 0.015, 0);
-        scene.add(curbX);
-        const curbZ = new THREE.Mesh(new THREE.PlaneGeometry(620, 2.8), pavement);
-        curbZ.rotation.x = -Math.PI / 2;
-        curbZ.position.set(0, 0.015, offset + side * 9.1);
-        scene.add(curbZ);
-      }
+    for (const center of roadCenters) {
       for (let d = -290; d <= 290; d += 13) {
-        dashDummy.position.set(offset, 0.025, d);
+        const nearestJunction = Math.round(d / 44) * 44;
+        if (Math.abs(d - nearestJunction) < 10.5) continue;
+        dashDummy.position.set(center, 0.025, d);
         dashDummy.rotation.set(0, 0, 0);
         dashDummy.scale.set(1, 1, 1);
         dashDummy.updateMatrix();
         dashXInstances.setMatrixAt(dashIndex, dashDummy.matrix);
-        dashDummy.position.set(d, 0.025, offset);
+        dashDummy.position.set(d, 0.025, center);
         dashDummy.updateMatrix();
         dashZInstances.setMatrixAt(dashIndex, dashDummy.matrix);
         dashIndex++;
