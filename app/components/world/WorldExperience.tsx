@@ -1287,48 +1287,56 @@ export default function WorldExperience() {
     // Zebra crossings and stop bars give major intersections readable pedestrian priority.
     const crosswalkMat = new THREE.MeshStandardMaterial({ color: 0xd8d8ce, roughness: 0.88 });
     const stopLineMat = new THREE.MeshStandardMaterial({ color: 0xc9c9bd, roughness: 0.9 });
-    const crosswalkAcrossX = new THREE.InstancedMesh(new THREE.BoxGeometry(5.8, 0.035, 0.68), crosswalkMat, 216);
-    const crosswalkAcrossZ = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.035, 5.8), crosswalkMat, 216);
-    const stopLines = new THREE.InstancedMesh(new THREE.BoxGeometry(6.2, 0.04, 0.22), stopLineMat, 24);
+    // Each zebra bar spans the full road width; the bars are spaced along
+    // the crossing direction instead of overlapping lengthwise.
+    const crosswalkAcrossX = new THREE.InstancedMesh(new THREE.BoxGeometry(14.2, 0.035, 0.42), crosswalkMat, 168);
+    const crosswalkAcrossZ = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.035, 14.2), crosswalkMat, 168);
+    const stopLinesAcrossX = new THREE.InstancedMesh(new THREE.BoxGeometry(14.2, 0.04, 0.2), stopLineMat, 12);
+    const stopLinesAcrossZ = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.04, 14.2), stopLineMat, 12);
     const crossDummy = new THREE.Object3D();
-    let crossXCount = 0, crossZCount = 0, stopCount = 0;
+    let crossXCount = 0, crossZCount = 0, stopXCount = 0, stopZCount = 0;
     const crossings: [number, number][] = [[-132, -44], [-44, 44], [44, 132], [132, -132], [-220, 0], [220, 88]];
     for (const [cx, cz] of crossings) {
-      // Crossing each approach of both intersecting roads.
+      // Crossings on the north/south approaches of the vertical road.
       for (const approach of [-1, 1]) {
         const z = cz + approach * 5.1;
-        for (let stripe = -4; stripe <= 4; stripe++) {
-          crossDummy.position.set(cx + stripe * 0.98, 0.045, z);
+        for (let stripe = -3; stripe <= 3; stripe++) {
+          crossDummy.position.set(cx, 0.045, z + stripe * 0.82);
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
           crosswalkAcrossX.setMatrixAt(crossXCount++, crossDummy.matrix);
         }
-        crossDummy.position.set(cx, 0.047, z + approach * 0.45);
+        crossDummy.position.set(cx, 0.047, cz + approach * 8.35);
         crossDummy.updateMatrix();
-        stopLines.setMatrixAt(stopCount++, crossDummy.matrix);
+        stopLinesAcrossX.setMatrixAt(stopXCount++, crossDummy.matrix);
       }
+      // Crossings on the east/west approaches of the horizontal road.
       for (const approach of [-1, 1]) {
         const x = cx + approach * 5.1;
-        for (let stripe = -4; stripe <= 4; stripe++) {
-          crossDummy.position.set(x, 0.045, cz + stripe * 0.98);
+        for (let stripe = -3; stripe <= 3; stripe++) {
+          crossDummy.position.set(x + stripe * 0.82, 0.045, cz);
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
           crosswalkAcrossZ.setMatrixAt(crossZCount++, crossDummy.matrix);
         }
+        crossDummy.position.set(cx + approach * 8.35, 0.047, cz);
+        crossDummy.updateMatrix();
+        stopLinesAcrossZ.setMatrixAt(stopZCount++, crossDummy.matrix);
       }
     }
     crosswalkAcrossX.count = crossXCount;
     crosswalkAcrossZ.count = crossZCount;
-    stopLines.count = stopCount;
-    for (const mesh of [crosswalkAcrossX, crosswalkAcrossZ, stopLines]) {
+    stopLinesAcrossX.count = stopXCount;
+    stopLinesAcrossZ.count = stopZCount;
+    for (const mesh of [crosswalkAcrossX, crosswalkAcrossZ, stopLinesAcrossX, stopLinesAcrossZ]) {
       mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = false;
       mesh.receiveShadow = true;
     }
-    scene.add(crosswalkAcrossX, crosswalkAcrossZ, stopLines);
+    scene.add(crosswalkAcrossX, crosswalkAcrossZ, stopLinesAcrossX, stopLinesAcrossZ);
 
     // Low-density ambient traffic follows the long east-west avenue.
     const parkedCars = [
