@@ -293,7 +293,7 @@ export default function WorldExperience() {
           <p className="mt-4 text-sm leading-7 text-zinc-600">{selected.description}</p>
           <ul className="mt-5 space-y-2">{selected.details.map((detail) => <li key={detail} className="flex gap-3 text-sm leading-6 text-zinc-700"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-600" />{detail}</li>)}</ul>
           {selected.links && <div className="mt-7 flex flex-wrap gap-2">{selected.links.map((link) => <a key={link.href} href={link.href} target={link.href.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer" className="rounded-full bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-orange-700">{link.label} ↗</a>)}</div>}
-          <div className="mt-8 border-t border-zinc-300 pt-4 text-[10px] font-semibold tracking-[0.15em] text-zinc-400">{selected.place} · VIKRAM'S WORLD</div>
+          <div className="mt-8 border-t border-zinc-300 pt-4 text-[10px] font-semibold tracking-[0.15em] text-zinc-400">{selected.place} · VIKRAM&apos;S WORLD</div>
         </section>
       </div>}
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden -translate-x-1/2 text-[9px] font-semibold tracking-[0.22em] text-white/45 sm:block">A SMALL CITY. A LOT OF THINGS TO BUILD.</div>
