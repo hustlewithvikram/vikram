@@ -864,7 +864,9 @@ export default function WorldExperience() {
     const bollardCaps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.125, 0.125, 0.09, 10), bollardCapMat, 72);
     const hydrantBodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 0.72, 10), hydrantMat, 16);
     const hydrantCaps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), hydrantMat, 16);
-    const hydrantOutlets = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 8), bollardCapMat, 32);
+    const hydrantOutletGeometry = new THREE.CylinderGeometry(0.085, 0.085, 0.22, 8);
+    hydrantOutletGeometry.rotateZ(Math.PI / 2);
+    const hydrantOutlets = new THREE.InstancedMesh(hydrantOutletGeometry, bollardCapMat, 32);
     const cabinetBodies = new THREE.InstancedMesh(new RoundedBoxGeometry(0.78, 1.08, 0.62, 3, 0.07), cabinetMat, 18);
     const cabinetDoors = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.82, 0.48), bollardMat, 18);
     const roadSignPosts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.055, 2.5, 7), streetMetal, 16);
@@ -892,7 +894,7 @@ export default function WorldExperience() {
       setRoadside(hydrantBodies, i, x, 0.39, z);
       setRoadside(hydrantCaps, i, x, 0.78, z);
       for (const side of [-1, 1]) {
-        const outlet = hydrantCount * 2 + (side === 1 ? 1 : 0);
+        const outlet = (hydrantCount - 1) * 2 + (side === 1 ? 1 : 0);
         setRoadside(hydrantOutlets, outlet, x + side * 0.2, 0.46, z, Math.PI / 2);
       }
     }
