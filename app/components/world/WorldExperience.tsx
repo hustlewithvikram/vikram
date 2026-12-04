@@ -450,6 +450,10 @@ export default function WorldExperience() {
     balconyInstances.count = balconyIndex.value;
     balconyInstances.instanceMatrix.needsUpdate = true;
     balconyInstances.computeBoundingSphere();
+    facadeInstances.castShadow = true;
+    facadeInstances.receiveShadow = true;
+    balconyInstances.castShadow = true;
+    balconyInstances.receiveShadow = true;
     scene.add(windowInstances, facadeInstances, balconyInstances);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
@@ -1162,7 +1166,8 @@ export default function WorldExperience() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
-    sun.shadow.mapSize.set(graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : 2048, graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : 2048);
+    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : (isMobile ? 1024 : 2048);
+    sun.shadow.mapSize.set(shadowResolution, shadowResolution);
     sun.shadow.needsUpdate = true;
   }, [graphicsQuality, shadowsEnabled]);
 
