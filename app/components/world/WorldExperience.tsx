@@ -25,8 +25,8 @@ function addBox(
 
 function createFacadeTextures(seed: number) {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const ctx = canvas.getContext("2d");
   if (!ctx) return {};
   let state = seed >>> 0;
@@ -36,17 +36,17 @@ function createFacadeTextures(seed: number) {
   };
   const base = 116 + Math.floor(random() * 90);
   ctx.fillStyle = `rgb(${base}, ${base}, ${base})`;
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1800; i++) {
+  ctx.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 9000; i++) {
     const shade = random() > 0.5 ? 255 : 24;
     const alpha = 0.025 + random() * 0.075;
     ctx.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${alpha})`;
     const w = 1 + random() * 4;
     const h = 1 + random() * 5;
-    ctx.fillRect(random() * 256, random() * 256, w, h);
+    ctx.fillRect(random() * 1024, random() * 256, w, h);
   }
   // Subtle vertical plaster/concrete variation, visible up close without looking noisy.
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 60; i++) {
     const x = random() * 256;
     const width = 1 + random() * 3;
     ctx.fillStyle = `rgba(20, 24, 28, ${0.018 + random() * 0.035})`;
@@ -287,7 +287,7 @@ export default function WorldExperience() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
-  const [graphicsQuality, setGraphicsQuality] = useState<"performance" | "balanced" | "high">("balanced");
+  const [graphicsQuality, setGraphicsQuality] = useState<"performance" | "balanced" | "high">("high");
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
   const [walkSpeed,setWalkSpeed]=useState(7.2),[runSpeed,setRunSpeed]=useState(11.5),[cameraDistance,setCameraDistance]=useState(8.5),[cameraFov,setCameraFov]=useState(65),[invertLookY,setInvertLookY]=useState(false),[dayCycleMinutes,setDayCycleMinutes]=useState(4),[ambientEffects,setAmbientEffects]=useState(true);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -323,7 +323,7 @@ export default function WorldExperience() {
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", depth: true, stencil: false });
     rendererRef.current = renderer;
-    pixelRatioCapRef.current = isMobile ? 1.1 : 1.5;
+    pixelRatioCapRef.current = isMobile ? 2.5 : 3.0;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -343,7 +343,7 @@ export default function WorldExperience() {
     sun.position.set(-75, 100, 55);
     sun.castShadow = true;
     sunLightRef.current = sun;
-    sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    sun.shadow.mapSize.set(isMobile ? 2048 : 3072, isMobile ? 2048 : 3072);
     // Update the moving sun's shadow map at a lower cadence than the main frame loop.
     sun.shadow.autoUpdate = false;
     sun.shadow.camera.left = -64;
@@ -1227,12 +1227,12 @@ export default function WorldExperience() {
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
-    const ratio = graphicsQuality === "performance" ? (isMobile ? 1.0 : 1.2) : graphicsQuality === "high" ? (isMobile ? 1.65 : 2.25) : (isMobile ? 1.35 : 1.75);
+    const ratio = graphicsQuality === "performance" ? (isMobile ? 1.0 : 1.2) : graphicsQuality === "high" ? (isMobile ? 2.5 : 3.0) : (isMobile ? 1.75 : 2.0);
     pixelRatioCapRef.current=ratio;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
-    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 2048 : 4096) : graphicsQuality === "performance" ? 1024 : (isMobile ? 1536 : 2048);
+    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 3072 : 4096) : graphicsQuality === "performance" ? 1024 : (isMobile ? 2048 : 3072);
     sun.shadow.mapSize.set(shadowResolution, shadowResolution);
     sun.shadow.needsUpdate = true;
   }, [graphicsQuality, shadowsEnabled]);
