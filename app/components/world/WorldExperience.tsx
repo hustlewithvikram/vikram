@@ -82,6 +82,14 @@ function createBuilding(
   facadeIndex: { value: number },
   balconyInstances: THREE.InstancedMesh,
   balconyIndex: { value: number },
+  rooftopUnits: THREE.InstancedMesh,
+  rooftopUnitIndex: { value: number },
+  rooftopVents: THREE.InstancedMesh,
+  rooftopVentIndex: { value: number },
+  rooftopTanks: THREE.InstancedMesh,
+  rooftopTankIndex: { value: number },
+  solarPanels: THREE.InstancedMesh,
+  solarPanelIndex: { value: number },
 ) {
   const height = floors * 3.15;
   const wall = 0.62;
@@ -247,8 +255,35 @@ function createBuilding(
     // Reuse the primitive geometries across all props within this furnished interior.
   }
 
-  // Rooftop machinery is omitted from distant procedural blocks to keep the
-  // environment lightweight; facade silhouettes carry the architectural detail.
+  // Rooftop equipment gives the skyline a lived-in silhouette. Shared instances
+  // keep the extra detail inexpensive even across the full procedural city.
+  const roofY = height + 0.27;
+  const setRoofInstance = (mesh: THREE.InstancedMesh, counter: { value: number }, px: number, py: number, pz: number, sx = 1, sy = 1, sz = 1, tilt = 0) => {
+    if (counter.value >= mesh.count) return;
+    const roofDummy = new THREE.Object3D();
+    roofDummy.position.set(px, py, pz);
+    roofDummy.rotation.set(tilt, 0, 0);
+    roofDummy.scale.set(sx, sy, sz);
+    roofDummy.updateMatrix();
+    mesh.setMatrixAt(counter.value++, roofDummy.matrix);
+  };
+  if (seed % 2 === 0) {
+    const offsetX = width * 0.25;
+    const offsetZ = depth * 0.22;
+    for (const side of [-1, 1]) {
+      setRoofInstance(rooftopUnits, rooftopUnitIndex, x + side * offsetX, roofY + 0.34, z - offsetZ, 1.15, 0.68, 0.88);
+      setRoofInstance(rooftopVents, rooftopVentIndex, x + side * offsetX, roofY + 0.7, z - offsetZ, 0.34, 0.035, 0.34);
+    }
+  }
+  if (seed % 7 === 0) {
+    setRoofInstance(rooftopTanks, rooftopTankIndex, x + width * 0.24, roofY + 0.78, z + depth * 0.2, 0.72, 1.55, 0.72);
+  }
+  if (seed % 5 === 0) {
+    const panelCount = seed % 10 === 0 ? 2 : 1;
+    for (let panel = 0; panel < panelCount; panel++) {
+      setRoofInstance(solarPanels, solarPanelIndex, x - width * 0.2 + panel * 1.55, roofY + 0.2, z + depth * 0.2, 1.28, 0.09, 1.05, -0.16);
+    }
+  }
 }
 
 function createTree(scene: THREE.Scene, x: number, z: number, scale: number, trunkMat: THREE.Material, leafMat: THREE.Material) {
@@ -552,6 +587,18 @@ export default function WorldExperience() {
     balconyInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const facadeIndex = { value: 0 };
     const balconyIndex = { value: 0 };
+    const rooftopUnitMaterial = new THREE.MeshStandardMaterial({ color: 0x687176, metalness: 0.42, roughness: 0.68 });
+    const rooftopVentMaterial = new THREE.MeshStandardMaterial({ color: 0x30383c, metalness: 0.55, roughness: 0.48 });
+    const rooftopTankMaterial = new THREE.MeshStandardMaterial({ color: 0x9ba6a4, metalness: 0.32, roughness: 0.42 });
+    const solarPanelMaterial = new THREE.MeshPhysicalMaterial({ color: 0x243d50, metalness: 0.62, roughness: 0.26, clearcoat: 0.8 });
+    const rooftopUnits = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 3, 0.08), rooftopUnitMaterial, 600);
+    const rooftopVents = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 10), rooftopVentMaterial, 600);
+    const rooftopTanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 1, 12), rooftopTankMaterial, 120);
+    const solarPanels = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.035), solarPanelMaterial, 240);
+    const rooftopUnitIndex = { value: 0 };
+    const rooftopVentIndex = { value: 0 };
+    const rooftopTankIndex = { value: 0 };
+    const solarPanelIndex = { value: 0 };
     const buildingColliders: THREE.Box3[] = [];
     let seed = 1;
     for (let gx = -5; gx <= 5; gx++) {
@@ -569,7 +616,7 @@ export default function WorldExperience() {
           const width = 8 + (seed % 4) * 1.4;
           const depth = 8 + ((seed * 3) % 4) * 1.2;
           const floors = 3 + (seed % 8);
-          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, windowFrameInstances, windowFrameIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex);
+          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, windowFrameInstances, windowFrameIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex, rooftopUnits, rooftopUnitIndex, rooftopVents, rooftopVentIndex, rooftopTanks, rooftopTankIndex, solarPanels, solarPanelIndex);
           seed++;
         }
       }
@@ -597,11 +644,22 @@ export default function WorldExperience() {
     balconyInstances.count = balconyIndex.value;
     balconyInstances.instanceMatrix.needsUpdate = true;
     balconyInstances.computeBoundingSphere();
+    for (const [mesh, counter] of [
+      [rooftopUnits, rooftopUnitIndex], [rooftopVents, rooftopVentIndex],
+      [rooftopTanks, rooftopTankIndex], [solarPanels, solarPanelIndex],
+    ] as [THREE.InstancedMesh, { value: number } ][]) {
+      mesh.count = counter.value;
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
     facadeInstances.castShadow = true;
     facadeInstances.receiveShadow = true;
     balconyInstances.castShadow = true;
     balconyInstances.receiveShadow = true;
-    scene.add(windowFrameInstances, windowInstances, facadeInstances, balconyInstances);
+    scene.add(windowFrameInstances, windowInstances, facadeInstances, balconyInstances, rooftopUnits, rooftopVents, rooftopTanks, solarPanels);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x668d55, roughness: 0.98 }));
