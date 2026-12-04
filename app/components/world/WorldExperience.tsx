@@ -564,6 +564,16 @@ export default function WorldExperience() {
       const x = tree.position.x, z = tree.position.z;
       staticObstacleBoxes.push(new THREE.Box3(new THREE.Vector3(x - 0.72, 0, z - 0.72), new THREE.Vector3(x + 0.72, 3.5, z + 0.72)));
     });
+    // Spatially bucket tree colliders too, so neither character nor vehicle
+    // movement needs to scan every static obstacle in the entire city.
+    const staticObstacleBuckets = new Map<string, THREE.Box3[]>();
+    for (const collider of staticObstacleBoxes) {
+      const center = collider.getCenter(new THREE.Vector3());
+      const key = `${Math.round(center.x / 44)},${Math.round(center.z / 44)}`;
+      const bucket = staticObstacleBuckets.get(key);
+      if (bucket) bucket.push(collider);
+      else staticObstacleBuckets.set(key, [collider]);
+    }
     const clock = new THREE.Clock();
     let frame = 0;
     let walkPhase = 0;
@@ -820,14 +830,15 @@ export default function WorldExperience() {
           if (Math.abs(localX) < carHalfWidth + 0.46 && Math.abs(localZ) < carHalfLength + 0.46) blockedByVehicle = true;
         });
         if (blockedByVehicle) return true;
-        for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(playerBounds)) return true;
         const blockX = Math.round(x / 44);
         const blockZ = Math.round(z / 44);
         for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
           for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
-            const nearby = colliderBuckets.get(`${gx},${gz}`);
-            if (!nearby) continue;
-            for (const collider of nearby) if (collider.intersectsBox(playerBounds)) return true;
+            const key = `${gx},${gz}`;
+            const nearbyTrees = staticObstacleBuckets.get(key);
+            if (nearbyTrees) for (const collider of nearbyTrees) if (collider.intersectsBox(playerBounds)) return true;
+            const nearbyBuildings = colliderBuckets.get(key);
+            if (nearbyBuildings) for (const collider of nearbyBuildings) if (collider.intersectsBox(playerBounds)) return true;
           }
         }
         return false;
@@ -919,8 +930,22 @@ export default function WorldExperience() {
           new THREE.Vector3(candidateX + ex, 1.9, candidateZ + ez),
         );
         let blocked = false;
-        for (const collider of buildingColliders) if (collider.intersectsBox(candidate)) { blocked = true; break; }
-        if (!blocked) for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(candidate)) { blocked = true; break; }
+        // Check only the 3x3 block neighbourhood touched by the vehicle.
+        const candidateBlockX = Math.round(candidateX / 44);
+        const candidateBlockZ = Math.round(candidateZ / 44);
+        for (let gx = candidateBlockX - 1; gx <= candidateBlockX + 1 && !blocked; gx++) {
+          for (let gz = candidateBlockZ - 1; gz <= candidateBlockZ + 1 && !blocked; gz++) {
+            const key = `${gx},${gz}`;
+            const nearbyBuildings = colliderBuckets.get(key);
+            if (nearbyBuildings) for (const collider of nearbyBuildings) {
+              if (collider.intersectsBox(candidate)) { blocked = true; break; }
+            }
+            const nearbyTrees = staticObstacleBuckets.get(key);
+            if (!blocked && nearbyTrees) for (const collider of nearbyTrees) {
+              if (collider.intersectsBox(candidate)) { blocked = true; break; }
+            }
+          }
+        }
         if (!blocked) carBounds.forEach((bounds, other) => {
           if (other !== activeVehicle && bounds.intersectsBox(candidate)) blocked = true;
         });
