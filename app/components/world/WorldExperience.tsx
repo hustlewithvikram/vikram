@@ -536,7 +536,7 @@ export default function WorldExperience() {
         const speed = keys.shift ? 10.5 : 6.2;
         const nextPosition = avatar.root.position.clone().addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
-        nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -235, 285);
+        nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
         const playerBounds = new THREE.Box3(
           new THREE.Vector3(nextPosition.x - 0.42, 0.05, nextPosition.z - 0.42),
           new THREE.Vector3(nextPosition.x + 0.42, 2.15, nextPosition.z + 0.42),
