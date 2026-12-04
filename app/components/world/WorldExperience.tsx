@@ -199,6 +199,54 @@ function createBuilding(
     }
   }
 
+  // Furnish a small, curated set of ground floors so entrances reveal usable spaces
+  // without turning every building into hundreds of extra draw calls.
+  if (seed % 17 === 0) {
+    const interior = new THREE.Group();
+    interior.position.set(x, 0, z);
+    const floorMat = new THREE.MeshStandardMaterial({ color: seed % 34 === 0 ? 0x766b5a : 0x777d7b, roughness: 0.88 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: seed % 34 === 0 ? 0x765037 : 0x665344, roughness: 0.76 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x343b3d, roughness: 0.82 });
+    const fabricMat = new THREE.MeshStandardMaterial({ color: seed % 34 === 0 ? 0x526e67 : 0x596579, roughness: 0.96 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe5b5, emissive: 0xffc978, emissiveIntensity: 1.1, roughness: 0.55 });
+    const addProp = (geometry: THREE.BufferGeometry, material: THREE.Material, px: number, py: number, pz: number, sx = 1, sy = 1, sz = 1, collider = false) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(px, py, pz);
+      mesh.scale.set(sx, sy, sz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      interior.add(mesh);
+      if (collider) {
+        const bounds = new THREE.Box3().setFromObject(mesh);
+        buildingColliders.push(bounds);
+      }
+      return mesh;
+    };
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const roundedBox = new RoundedBoxGeometry(1, 1, 1, 3, 0.08);
+    // A tiled/rugged floor zone and a warm ceiling fixture make the room legible from outside.
+    addProp(unitBox, floorMat, 0, 0.025, -0.12, width - 1.35, 0.035, depth - 1.35);
+    addProp(roundedBox, lampMat, 0, 2.82, -0.35, Math.min(2.2, width * 0.28), 0.07, 0.42);
+    // Reception counter / shop desk sits at the rear, leaving a clear route from the doorway.
+    addProp(roundedBox, woodMat, 0, 0.58, -depth * 0.27, Math.min(3.1, width * 0.48), 1.08, 0.62, true);
+    addProp(unitBox, darkMat, 0, 1.14, -depth * 0.27, Math.min(3.25, width * 0.5), 0.08, 0.68);
+    // Side shelving and storage.
+    for (const side of [-1, 1]) {
+      addProp(roundedBox, darkMat, side * (width * 0.34), 0.88, -depth * 0.12, 0.42, 1.72, Math.min(2.35, depth * 0.3), true);
+      for (let shelf = 0; shelf < 3; shelf++) {
+        addProp(unitBox, woodMat, side * (width * 0.34), 0.48 + shelf * 0.43, -depth * 0.12, 0.48, 0.055, Math.min(2.4, depth * 0.31));
+      }
+    }
+    // A compact seating area, offset from the entrance so it does not obstruct access.
+    addProp(roundedBox, woodMat, -width * 0.18, 0.48, depth * 0.12, 1.05, 0.12, 0.82);
+    for (const side of [-1, 1]) {
+      addProp(roundedBox, fabricMat, -width * 0.18 + side * 0.72, 0.42, depth * 0.12, 0.48, 0.12, 0.48);
+      addProp(unitBox, darkMat, -width * 0.18 + side * 0.72, 0.2, depth * 0.12, 0.07, 0.4, 0.07);
+    }
+    scene.add(interior);
+    // Keep shared geometries alive for this scene; they are reused by every furnished interior.
+  }
+
   // Rooftop machinery is omitted from distant procedural blocks to keep the
   // environment lightweight; facade silhouettes carry the architectural detail.
 }
