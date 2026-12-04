@@ -88,8 +88,9 @@ export default function WorldExperience() {
   const [intro, setIntro] = useState(true);
   const [manual, setManual] = useState(false);
   const [mobileDirection, setMobileDirection] = useState("");
-  const [muted, setMuted] = useState(true);
   const keys = useRef<Record<string, boolean>>({});
+  const mobileDirectionRef = useRef("");
+  const manualRef = useRef(false);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -165,7 +166,7 @@ export default function WorldExperience() {
     let frame = 0;
     let introElapsed = 0;
     let lastNearby = "";
-    let isManual = false;
+    let isManual = manualRef.current;
     let walkPhase = 0;
     const target = new THREE.Vector3();
     const cameraOffset = new THREE.Vector3(0, 4.0, 7.8);
@@ -184,18 +185,19 @@ export default function WorldExperience() {
       let moving = false;
       let forward = 0;
       let lateral = 0;
+      if (manualRef.current) isManual = true;
       if (!isManual) {
         introElapsed += delta;
         if (introElapsed < 5.2) { forward = 1; moving = true; }
-        else { isManual = true; setManual(true); }
+        else { isManual = true; manualRef.current = true; setManual(true); }
       } else {
         const state = keys.current;
         forward = (state.w || state.arrowup ? 1 : 0) - (state.s || state.arrowdown ? 1 : 0);
         lateral = (state.d || state.arrowright ? 1 : 0) - (state.a || state.arrowleft ? 1 : 0);
-        if (mobileDirection === "up") forward = 1;
-        if (mobileDirection === "down") forward = -1;
-        if (mobileDirection === "left") lateral = -1;
-        if (mobileDirection === "right") lateral = 1;
+        if (mobileDirectionRef.current === "up") forward = 1;
+        if (mobileDirectionRef.current === "down") forward = -1;
+        if (mobileDirectionRef.current === "left") lateral = -1;
+        if (mobileDirectionRef.current === "right") lateral = 1;
         moving = forward !== 0 || lateral !== 0;
       }
       if (moving) {
@@ -245,7 +247,7 @@ export default function WorldExperience() {
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
       gameRef.current = null;
     };
-  }, [mobileDirection]);
+  }, []);
 
   const selected = sections.find((section) => section.id === activeSection);
   const openSection = (id: SectionId) => { setActiveSection(id); setIntro(false); };
@@ -274,7 +276,7 @@ export default function WorldExperience() {
       </div>
       <div className="absolute bottom-4 right-4 z-20 grid grid-cols-3 gap-1.5 sm:hidden">
         <span />
-        {["up"].map((d) => <button key={d} onPointerDown={() => setMobileDirection(d)} onPointerUp={() => setMobileDirection("")} onPointerLeave={() => setMobileDirection("")} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
+        {["up"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
         <span />
         {["left", "down", "right"].map((d) => <button key={d} onPointerDown={() => setMobileDirection(d)} onPointerUp={() => setMobileDirection("")} onPointerLeave={() => setMobileDirection("")} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">{d === "left" ? "←" : d === "down" ? "↓" : "→"}</button>)}
       </div>
@@ -284,7 +286,7 @@ export default function WorldExperience() {
           <h1 className="mt-3 text-4xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-5xl">A portfolio you can <span className="text-orange-300">walk through.</span></h1>
           <p className="mt-4 text-sm leading-7 text-white/70">Explore my work through a small city built around the things I create. The camera follows close behind as the journey begins.</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-white/70"><div className="rounded-2xl bg-white/5 p-3"><b className="block text-white">W A S D</b>Move around</div><div className="rounded-2xl bg-white/5 p-3"><b className="block text-white">E</b>Explore a location</div></div>
-          <button onClick={() => { setIntro(false); setManual(true); }} className="mt-6 w-full rounded-full bg-orange-400 px-5 py-3.5 text-sm font-bold text-[#171d25] transition hover:bg-orange-300">Start exploring <span aria-hidden="true">→</span></button>
+          <button onClick={() => { setIntro(false); manualRef.current = true; setManual(true); }} className="mt-6 w-full rounded-full bg-orange-400 px-5 py-3.5 text-sm font-bold text-[#171d25] transition hover:bg-orange-300">Start exploring <span aria-hidden="true">→</span></button>
         </div>
       </div>}
       {selected && <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/35 p-4 backdrop-blur-md sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveSection(null); }}>
