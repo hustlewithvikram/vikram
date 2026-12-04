@@ -952,7 +952,7 @@ export default function WorldExperience() {
           parkedCars.forEach((car) => {
             const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
             if (!transform) return;
-            car.position.set(transform.x, 0, transform.z);
+            car.position.set(transform.x, transform.y - 0.72, transform.z);
             car.rotation.y = transform.rotation;
             vehicleState.get(car)!.speed = transform.speed;
           });
@@ -1002,7 +1002,7 @@ export default function WorldExperience() {
           parkedCars.forEach((car) => {
             const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
             if (!transform) return;
-            car.position.set(transform.x, 0, transform.z);
+            car.position.set(transform.x, transform.y - 0.72, transform.z);
             car.rotation.y = transform.rotation;
             vehicleState.get(car)!.speed = transform.speed;
           });
