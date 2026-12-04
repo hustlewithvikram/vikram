@@ -576,20 +576,11 @@ export default function WorldExperience() {
       if (bucket) bucket.push(collider);
       else staticObstacleBuckets.set(key, [collider]);
     }
+    // Keep the proven character resolver active. The Rapier character
+    // controller is temporarily disabled until its capsule/ground setup is
+    // validated against the generated city geometry.
     let rapierPhysics: RapierCharacterPhysics | null = null;
     let physicsDisposed = false;
-    void createRapierCharacterPhysics(
-      buildingColliders,
-      staticObstacleBoxes,
-      avatar.root.position.x,
-      avatar.root.position.z,
-    ).then((physics) => {
-      if (physicsDisposed) physics.dispose();
-      else rapierPhysics = physics;
-    }).catch(() => {
-      // Keep the existing collision resolver as a safe fallback if WebAssembly
-      // initialization fails on a browser or device.
-    });
 
     const parkedVehicleIds = new Map<THREE.Group, string>();
     parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
