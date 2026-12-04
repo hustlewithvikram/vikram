@@ -96,6 +96,8 @@ function createBuilding(
   // A small commercial canopy gives street-level blocks a storefront silhouette.
   if (seed % 4 === 0) {
     addFacadeDetail(balconyInstances, balconyIndex, x, 3.05, frontFace + 0.3, width * 0.78, 0.16, 0.62);
+    addFacadeDetail(facadeInstances, facadeIndex, x, 2.55, frontFace + 0.12, width * 0.62, 0.48, 0.12);
+    addFacadeDetail(balconyInstances, balconyIndex, x, 2.18, frontFace + 0.2, width * 0.68, 0.07, 0.18);
   }
 
   const frontZ = z + depth / 2 + 0.035;
@@ -802,6 +804,7 @@ export default function WorldExperience() {
         );
         let blocked = false;
         for (const collider of buildingColliders) if (collider.intersectsBox(candidate)) { blocked = true; break; }
+        if (!blocked) for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(candidate)) { blocked = true; break; }
         if (!blocked) for (const [other, bounds] of carBounds) if (other !== activeVehicle && bounds.intersectsBox(candidate)) { blocked = true; break; }
         if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
         else state.speed = 0;
@@ -1094,8 +1097,8 @@ export default function WorldExperience() {
                 <div className="space-y-5">
                   <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-[#263b42] via-[#1c3038] to-[#17242d] p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">Top-down layout · schematic view</p></div>
-                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">11 × 11 street grid</span>
+                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">Neighbourhood plan · waterfront, parks, lake and retail blocks</p></div>
+                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">Mixed-use city plan</span>
                     </div>
                     <div className="mx-auto mt-4 max-w-[360px] overflow-hidden rounded-[26px] border border-white/15 bg-[#a4a18f] shadow-[0_16px_50px_rgba(0,0,0,.25)]">
                       <svg viewBox="0 0 320 320" className="block h-auto w-full" role="img" aria-label="Schematic top-down map of the city with a waterfront, street grid, and central park">
@@ -1105,9 +1108,12 @@ export default function WorldExperience() {
                         <path d="M28 30V320 M50 30V320 M72 30V320 M94 30V320 M116 30V320 M138 30V320 M160 30V320 M182 30V320 M204 30V320 M226 30V320 M248 30V320 M270 30V320 M292 30V320 M0 39H320 M0 61H320 M0 83H320 M0 105H320 M0 127H320 M0 149H320 M0 171H320 M0 193H320 M0 215H320 M0 237H320 M0 259H320 M0 281H320 M0 303H320" stroke="#444b4d" strokeWidth="7"/>
                         <rect x="150" y="139" width="42" height="42" rx="10" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><path d="M171 142V178M153 160H189" stroke="#d9c9a8" strokeWidth="3" strokeLinecap="round"/><circle cx="180" cy="149" r="5" fill="#54808a" stroke="#d8e5df" strokeWidth="1.5"/><circle cx="160" cy="170" r="5" fill="#78946b"/><circle cx="160" cy="296" r="5" fill="#f2d39b" stroke="#26343a" strokeWidth="2"/>
                         <text x="160" y="19" fill="#e8f4f4" fontSize="9" textAnchor="middle" letterSpacing="2">WATERFRONT</text><text x="171" y="196" fill="#f3f4e9" fontSize="8" textAnchor="middle" letterSpacing="1">CENTRAL PARK</text>
+                        <rect x="36" y="202" width="56" height="54" rx="12" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><ellipse cx="64" cy="228" rx="19" ry="13" fill="#477f91" stroke="#d8e5df" strokeWidth="1.5"/><text x="64" y="268" fill="#f3f4e9" fontSize="7" textAnchor="middle" letterSpacing=".6">LAKE PARK</text>
+                        <g fill="#c18b54" stroke="#f1d6a8" strokeWidth="1"><rect x="226" y="88" width="9" height="9" rx="2"/><rect x="240" y="88" width="9" height="9" rx="2"/><rect x="254" y="88" width="9" height="9" rx="2"/></g><text x="244" y="108" fill="#f3f4e9" fontSize="7" textAnchor="middle">SHOPS</text>
+                        <text x="14" y="312" fill="#26343a" fontSize="7" letterSpacing="1">SOUTH DISTRICT</text>
                       </svg>
                     </div>
-                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[10px] text-white/60"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#4c8492]"/>Waterfront</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#817f79]"/>City blocks</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#607e59]"/>Central park</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#f2d39b]"/>Spawn area</span></div>
+                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[10px] text-white/60"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#4c8492]"/>Waterfront</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#817f79]"/>City blocks</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#607e59]"/>Parks and lake</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c18b54]"/>Retail</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#f2d39b]"/>Spawn area</span></div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · square</p></div>
