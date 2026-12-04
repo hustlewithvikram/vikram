@@ -956,12 +956,14 @@ export default function WorldExperience() {
             throttle: forwardInput,
             steering: sideInput,
           });
-          const transform = rapierVehiclePhysics.getTransform(vehicleId);
-          if (transform) {
-            activeVehicle.position.set(transform.x, 0, transform.z);
-            activeVehicle.rotation.y = transform.rotation;
-            state.speed = transform.speed;
-          }
+          parkedCars.forEach((car) => {
+            const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
+            if (!transform) return;
+            car.position.set(transform.x, 0, transform.z);
+            car.rotation.y = transform.rotation;
+            vehicleState.get(car)!.speed = transform.speed;
+          });
+          state.speed = rapierVehiclePhysics.getTransform(vehicleId)?.speed ?? state.speed;
         } else {
           // Fallback remains available if Rapier's vehicle world cannot initialize.
           state.speed += forwardInput * 15 * delta;
@@ -1003,6 +1005,15 @@ export default function WorldExperience() {
         avatar.root.position.copy(activeVehicle.position);
       } else {
         rapierVehiclePhysics?.step(delta, null, { throttle: 0, steering: 0 });
+        if (rapierVehiclePhysics) {
+          parkedCars.forEach((car) => {
+            const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
+            if (!transform) return;
+            car.position.set(transform.x, 0, transform.z);
+            car.rotation.y = transform.rotation;
+            vehicleState.get(car)!.speed = transform.speed;
+          });
+        }
       }
       if (!activeVehicle && moving) {
         const speed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
