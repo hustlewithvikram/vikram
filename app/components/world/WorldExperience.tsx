@@ -1301,11 +1301,11 @@ export default function WorldExperience() {
       for (const approach of [-1, 1]) {
         const z = cz + approach * 5.1;
         for (let stripe = -3; stripe <= 3; stripe++) {
-          crossDummy.position.set(cx, 0.045, z + stripe * 0.82);
+          crossDummy.position.set(cx + stripe * 0.82, 0.045, z);
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
-          crosswalkAcrossX.setMatrixAt(crossXCount++, crossDummy.matrix);
+          crosswalkAcrossZ.setMatrixAt(crossZCount++, crossDummy.matrix);
         }
         crossDummy.position.set(cx, 0.047, cz + approach * 8.35);
         crossDummy.updateMatrix();
@@ -1315,11 +1315,11 @@ export default function WorldExperience() {
       for (const approach of [-1, 1]) {
         const x = cx + approach * 5.1;
         for (let stripe = -3; stripe <= 3; stripe++) {
-          crossDummy.position.set(x + stripe * 0.82, 0.045, cz);
+          crossDummy.position.set(x, 0.045, cz + stripe * 0.82);
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
-          crosswalkAcrossZ.setMatrixAt(crossZCount++, crossDummy.matrix);
+          crosswalkAcrossX.setMatrixAt(crossXCount++, crossDummy.matrix);
         }
         crossDummy.position.set(cx + approach * 8.35, 0.047, cz);
         crossDummy.updateMatrix();
