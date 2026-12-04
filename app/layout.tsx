@@ -37,7 +37,7 @@ export default async function RootLayout({
 							name: "Vikram Vishwakarma",
 							url: "https://vikram.is-a.dev",
 							sameAs: [
-								"https://www.linkedin.com/in/vikramisdev",
+								"https://www.linkedin.com/in/hustlewithvikram",
 								"https://github.com/hustlewithvikram",
 							],
 						}),
