@@ -52,12 +52,11 @@ export async function createRapierCharacterPhysics(
   controller.setApplyImpulsesToDynamicBodies(false);
 
   const desired = { x: 0, y: 0, z: 0 };
-  const result = new THREE.Vector2();
 
   return {
     move(x, z, deltaX, deltaZ) {
       const current = characterCollider.translation();
-      characterCollider.setTranslation({ x, y: current.y, z }, true);
+      characterCollider.setTranslation({ x, y: current.y, z });
       desired.x = deltaX;
       desired.y = 0;
       desired.z = deltaZ;
@@ -67,12 +66,12 @@ export async function createRapierCharacterPhysics(
       const nextX = x + movement.x;
       const nextZ = z + movement.z;
 
-      characterCollider.setTranslation(
-        { x: nextX, y: current.y + movement.y, z: nextZ },
-        true,
-      );
-      result.set(nextX, nextZ);
-      return result.clone();
+      characterCollider.setTranslation({
+        x: nextX,
+        y: current.y + movement.y,
+        z: nextZ,
+      });
+      return new THREE.Vector2(nextX, nextZ);
     },
     dispose() {
       world.removeCharacterController(controller);
