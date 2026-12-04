@@ -73,7 +73,7 @@ function createBuilding(
   if (mergedShell) {
     mergedShell.computeBoundingSphere();
     const shell = new THREE.Mesh(mergedShell, wallMaterial);
-    shell.castShadow = false;
+    shell.castShadow = true;
     shell.receiveShadow = true;
     scene.add(shell);
   }
@@ -169,9 +169,9 @@ function createTree(scene: THREE.Scene, x: number, z: number, scale: number, tru
 
 function createCar(scene: THREE.Scene, x: number, z: number, color: number, rotation = 0) {
   const group = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.48, roughness: 0.28 });
+  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.42, roughness: 0.24, clearcoat: 0.72, clearcoatRoughness: 0.2 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x20272c, metalness: 0.35, roughness: 0.42 });
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0x263d4a, metalness: 0.2, roughness: 0.12, transmission: 0.08, transparent: true, opacity: 0.94 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x263d4a, metalness: 0.08, roughness: 0.14, transmission: 0.04, transparent: true, opacity: 0.96, clearcoat: 1, clearcoatRoughness: 0.08 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x111416, roughness: 0.94 });
   const alloy = new THREE.MeshStandardMaterial({ color: 0xaeb9bd, metalness: 0.82, roughness: 0.24 });
   const body = new THREE.Mesh(new RoundedBoxGeometry(2.12, 0.58, 4.35, 4, 0.16), paint);
@@ -269,16 +269,16 @@ export default function WorldExperience() {
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 500);
     cameraRef.current=camera;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
-    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", depth: true, stencil: false });
     rendererRef.current = renderer;
-    pixelRatioCapRef.current = isMobile ? 0.9 : 1.15;
+    pixelRatioCapRef.current = isMobile ? 1.1 : 1.5;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.22;
     renderer.domElement.style.display = "block";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -291,13 +291,16 @@ export default function WorldExperience() {
     sun.position.set(-75, 100, 55);
     sun.castShadow = true;
     sunLightRef.current = sun;
-    sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+    sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
     // Update the moving sun's shadow map at a lower cadence than the main frame loop.
     sun.shadow.autoUpdate = false;
-    sun.shadow.camera.left = -78;
-    sun.shadow.camera.right = 78;
-    sun.shadow.camera.top = 78;
-    sun.shadow.camera.bottom = -78;
+    sun.shadow.camera.left = -64;
+    sun.shadow.camera.right = 64;
+    sun.shadow.camera.top = 64;
+    sun.shadow.camera.bottom = -64;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 260;
+    sun.shadow.radius = 3;
     sun.shadow.bias = -0.00015;
     scene.add(sun);
     const coolFill = new THREE.DirectionalLight(0x9dbbd7, 0.8);
@@ -319,7 +322,7 @@ export default function WorldExperience() {
     );
     scene.add(sunOrb, moonOrb);
 
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x9b998d, roughness: 1 });
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0xaaa28f, roughness: 0.94, metalness: 0.015 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.08;
@@ -327,8 +330,8 @@ export default function WorldExperience() {
     scene.add(ground);
 
     // A connected street grid makes the city explorable in every direction.
-    const asphalt = new THREE.MeshStandardMaterial({ color: 0x34383d, roughness: 0.96 });
-    const pavement = new THREE.MeshStandardMaterial({ color: 0xb8aa98, roughness: 1 });
+    const asphalt = new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.82, metalness: 0.035 });
+    const pavement = new THREE.MeshStandardMaterial({ color: 0xc2b49f, roughness: 0.9 });
     const lanePaint = new THREE.MeshStandardMaterial({ color: 0xe5d2a6, emissive: 0x392a16, emissiveIntensity: 0.12 });
     // Batch the hundreds of repeated lane dashes into two GPU instanced draws.
     const dashCount = 13 * 45;
@@ -379,13 +382,13 @@ export default function WorldExperience() {
     scene.add(dashXInstances, dashZInstances);
 
     const buildingMaterials = [
-      new THREE.MeshStandardMaterial({ color: 0xb9aa98, roughness: 0.86 }),
-      new THREE.MeshStandardMaterial({ color: 0x858c91, roughness: 0.82 }),
-      new THREE.MeshStandardMaterial({ color: 0xd1b99f, roughness: 0.9 }),
-      new THREE.MeshStandardMaterial({ color: 0x777c7e, roughness: 0.84 }),
-      new THREE.MeshStandardMaterial({ color: 0xa58e7e, roughness: 0.88 }),
-      new THREE.MeshStandardMaterial({ color: 0xc2c0b5, roughness: 0.88 }),
-      new THREE.MeshStandardMaterial({ color: 0x6e7c80, roughness: 0.78, metalness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: 0xc7b39a, roughness: 0.78, metalness: 0.035 }),
+      new THREE.MeshStandardMaterial({ color: 0x929da3, roughness: 0.66, metalness: 0.12 }),
+      new THREE.MeshStandardMaterial({ color: 0xe0c4a2, roughness: 0.84 }),
+      new THREE.MeshStandardMaterial({ color: 0x777f86, roughness: 0.72, metalness: 0.08 }),
+      new THREE.MeshStandardMaterial({ color: 0xb58f7b, roughness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: 0xd1d0c4, roughness: 0.76 }),
+      new THREE.MeshStandardMaterial({ color: 0x71868a, roughness: 0.58, metalness: 0.2 }),
     ];
     const windows = new THREE.MeshStandardMaterial({
       color: 0xffd8a4,
@@ -397,8 +400,8 @@ export default function WorldExperience() {
     const windowInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 1.05, 0.07), windows, 70000);
     windowInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const windowIndex = { value: 0 };
-    const facadeMaterial = new THREE.MeshStandardMaterial({ color: 0xd0c4b2, roughness: 0.82 });
-    const balconyMaterial = new THREE.MeshStandardMaterial({ color: 0x454b50, metalness: 0.55, roughness: 0.48 });
+    const facadeMaterial = new THREE.MeshStandardMaterial({ color: 0xd8c9b4, roughness: 0.68, metalness: 0.06 });
+    const balconyMaterial = new THREE.MeshStandardMaterial({ color: 0x505a60, metalness: 0.68, roughness: 0.32 });
     const facadeInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), facadeMaterial, 18000);
     const balconyInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), balconyMaterial, 9000);
     facadeInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -450,7 +453,7 @@ export default function WorldExperience() {
     scene.add(windowInstances, facadeInstances, balconyInstances);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x627b55, roughness: 1 }));
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x668d55, roughness: 0.98 }));
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(22, 0.025, -22);
     scene.add(grass);
@@ -466,7 +469,7 @@ export default function WorldExperience() {
     pond.position.set(30, 0.07, -30);
     scene.add(pond);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4534, roughness: 1 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x405d43, roughness: 1 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x47764a, roughness: 0.94 });
     const windTrees: THREE.Group[] = [];
     for (let i = 0; i < 30; i++) {
       const angle = (i / 30) * Math.PI * 2;
@@ -1154,11 +1157,12 @@ export default function WorldExperience() {
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
-    const ratio = graphicsQuality === "performance" ? 0.75 : graphicsQuality === "high" ? (isMobile ? 1.0 : 1.3) : (isMobile ? 0.9 : 1.15);
+    const ratio = graphicsQuality === "performance" ? (isMobile ? 0.9 : 1.1) : graphicsQuality === "high" ? (isMobile ? 1.35 : 1.85) : (isMobile ? 1.1 : 1.5);
     pixelRatioCapRef.current=ratio;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
+    sun.shadow.mapSize.set(graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : 2048, graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : 2048);
     sun.shadow.needsUpdate = true;
   }, [graphicsQuality, shadowsEnabled]);
 
