@@ -39,8 +39,28 @@ function createBuilding(
   balconyIndex: { value: number },
 ) {
   const height = floors * 3.15;
-  const body = addBox(scene, x, height / 2, z, width, height, depth, materials[seed % materials.length]);
-  buildingColliders.push(new THREE.Box3().setFromObject(body));
+  const wall = 0.62;
+  const doorWidth = Math.min(2.2, width * 0.3);
+  const doorHeight = 2.65;
+  const wallMaterial = materials[seed % materials.length];
+  const addWall = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
+    const segment = addBox(scene, px, py, pz, sx, sy, sz, wallMaterial);
+    buildingColliders.push(new THREE.Box3().setFromObject(segment));
+  };
+  // Build a hollow shell with a real ground-floor entrance instead of a solid block.
+  addWall(x - width / 2 + wall / 2, height / 2, z, wall, height, depth);
+  addWall(x + width / 2 - wall / 2, height / 2, z, wall, height, depth);
+  addWall(x, height / 2, z - depth / 2 + wall / 2, width, height, wall);
+  const frontWidth = (width - doorWidth) / 2;
+  addWall(x - doorWidth / 2 - frontWidth / 2, height / 2, z + depth / 2 - wall / 2, frontWidth, height, wall);
+  addWall(x + doorWidth / 2 + frontWidth / 2, height / 2, z + depth / 2 - wall / 2, frontWidth, height, wall);
+  if (height > doorHeight) addWall(x, doorHeight + (height - doorHeight) / 2, z + depth / 2 - wall / 2, doorWidth, height - doorHeight, wall);
+  const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(width - wall * 2, 0.18, depth - wall * 2), new THREE.MeshStandardMaterial({ color: 0x71695f, roughness: 0.92 }));
+  interiorFloor.position.set(x, 0.02, z);
+  interiorFloor.receiveShadow = true;
+  scene.add(interiorFloor);
+  const ceiling = addBox(scene, x, 3.12, z, width - wall * 2, 0.16, depth - wall * 2, new THREE.MeshStandardMaterial({ color: 0x8b857c, roughness: 0.95 }), false);
+  ceiling.receiveShadow = true;
 
   const roof = addBox(scene, x, height + 0.12, z, width + 0.28, 0.24, depth + 0.28,
     new THREE.MeshStandardMaterial({ color: 0x4a4b4d, roughness: 0.9 }));
@@ -97,7 +117,7 @@ function createBuilding(
       const wx = x - width / 2 + (col + 0.5) * width / columns;
       const wy = 2.05 + row * 3.15;
       if ((seed + row * 3 + col * 5) % 7 !== 0) {
-        addWindow(wx, wy, frontZ, 0);
+        if (!(row === 0 && Math.abs(wx - x) < doorWidth / 2 + 0.35)) addWindow(wx, wy, frontZ, 0);
         addWindow(wx, wy, backZ, Math.PI);
       }
     }
@@ -362,7 +382,7 @@ export default function WorldExperience() {
         const cx = gx * 44;
         const cz = gz * 44;
         // Leave a generous green square and a small plaza near the starting area.
-        const isPark = Math.abs(cx - 22) < 30 && Math.abs(cz + 22) < 30;
+        const isPark = (Math.abs(cx - 22) < 30 && Math.abs(cz + 22) < 30) || (Math.abs(cx + 88) < 30 && Math.abs(cz - 88) < 30);
         if (isPark) continue;
         const positions = [
           [cx - 12, cz - 12], [cx + 12, cz - 12],
@@ -423,6 +443,18 @@ export default function WorldExperience() {
       const radius = 12 + (i % 3) * 2.3;
       windTrees.push(createTree(scene, 22 + Math.cos(angle) * radius, -22 + Math.sin(angle) * radius, 0.8 + (i % 4) * 0.12, trunkMat, leafMat));
     }
+    // A second neighbourhood park with an irregular lake and a walking loop.
+    const lakePark = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x59734f, roughness: 1 }));
+    lakePark.rotation.x = -Math.PI / 2; lakePark.position.set(-88, 0.03, 88); scene.add(lakePark);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(10.5, 48), new THREE.MeshPhysicalMaterial({ color: 0x477f91, roughness: 0.16, metalness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
+    lake.scale.set(1.28, 0.82, 1); lake.rotation.x = -Math.PI / 2; lake.position.set(-91, 0.08, 86); scene.add(lake);
+    const lakeRim = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.42, 8, 64), pathMat);
+    lakeRim.rotation.x = -Math.PI / 2; lakeRim.position.set(-91, 0.09, 86); scene.add(lakeRim);
+    for (let i = 0; i < 18; i++) {
+      const angle = i / 18 * Math.PI * 2;
+      const radius = 16 + (i % 3) * 1.4;
+      windTrees.push(createTree(scene, -88 + Math.cos(angle) * radius, 88 + Math.sin(angle) * radius, 0.82 + (i % 3) * 0.12, trunkMat, leafMat));
+    }
 
     // Street furniture and warm pools of light.
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x30363b, metalness: 0.7, roughness: 0.35 });
@@ -443,13 +475,6 @@ export default function WorldExperience() {
         }
       }
     }
-
-    // A few parked cars give the streets scale and life.
-    createCar(scene, -3.8, 13, 0x9d3f35, 0);
-    createCar(scene, 4.0, -31, 0x425e70, Math.PI);
-    createCar(scene, 49, 3.5, 0xc1b9a7, Math.PI / 2);
-    createCar(scene, -47, -8, 0x343b45, -Math.PI / 2);
-    createCar(scene, 92, 48, 0x8b6b45, 0);
 
     // Low-density ambient traffic follows the long east-west avenue.
     const parkedCars = [
@@ -489,6 +514,10 @@ export default function WorldExperience() {
     // Cars use rotated world-space bounds, refreshed every frame for moving traffic.
     const carBounds = new Map<THREE.Group, THREE.Box3>();
     [...parkedCars, ...traffic].forEach((car) => carBounds.set(car, new THREE.Box3()));
+    windTrees.forEach((tree) => {
+      const x = tree.position.x, z = tree.position.z;
+      staticObstacleBoxes.push(new THREE.Box3(new THREE.Vector3(x - 0.72, 0, z - 0.72), new THREE.Vector3(x + 0.72, 3.5, z + 0.72)));
+    });
     const clock = new THREE.Clock();
     let frame = 0;
     let walkPhase = 0;
@@ -762,8 +791,8 @@ export default function WorldExperience() {
         state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
         const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 8, 0.18, 1);
         activeVehicle.rotation.y += steer * speedFactor * Math.sign(state.speed || 1) * 1.35 * delta;
-        const candidateX = activeVehicle.position.x - Math.sin(activeVehicle.rotation.y) * state.speed * delta;
-        const candidateZ = activeVehicle.position.z - Math.cos(activeVehicle.rotation.y) * state.speed * delta;
+        const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
+        const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
         const yaw = activeVehicle.rotation.y;
         const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
         const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
