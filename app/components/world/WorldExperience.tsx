@@ -1047,6 +1047,42 @@ export default function WorldExperience() {
       windTrees.push(createTree(scene, x, -242, 0.9, trunkMat, leafMat));
     }
 
+    // Continuous waterfront safety railing separates the promenade from the shoreline.
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x4d5a5d, metalness: 0.72, roughness: 0.32 });
+    const railPostMat = new THREE.MeshStandardMaterial({ color: 0x687477, metalness: 0.68, roughness: 0.38 });
+    const railPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 1.18, 0.11), railPostMat, 156);
+    const railTop = new THREE.InstancedMesh(new THREE.BoxGeometry(28.1, 0.1, 0.1), railMat, 22);
+    const railMid = new THREE.InstancedMesh(new THREE.BoxGeometry(28.1, 0.075, 0.075), railMat, 22);
+    const railDummy = new THREE.Object3D();
+    let railPostCount = 0;
+    for (let i = 0; i < 22; i++) {
+      const startX = -294 + i * 28;
+      railDummy.position.set(startX + 14, 1.15, -256);
+      railDummy.rotation.set(0, 0, 0);
+      railDummy.scale.set(1, 1, 1);
+      railDummy.updateMatrix();
+      railTop.setMatrixAt(i, railDummy.matrix);
+      railDummy.position.y = 0.72;
+      railDummy.updateMatrix();
+      railMid.setMatrixAt(i, railDummy.matrix);
+      for (let post = 0; post <= 7; post++) {
+        const x = startX + post * 4;
+        railDummy.position.set(x, 0.59, -256);
+        railDummy.updateMatrix();
+        railPosts.setMatrixAt(railPostCount++, railDummy.matrix);
+      }
+    }
+    railPosts.count = railPostCount;
+    railTop.count = 22;
+    railMid.count = 22;
+    for (const mesh of [railPosts, railTop, railMid]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(railPosts, railTop, railMid);
+
     const avatar = createAvatar(scene);
     avatar.root.position.set(0, 0, 8);
     // Keep the last confirmed on-foot position as a recovery point for vehicle exits.
