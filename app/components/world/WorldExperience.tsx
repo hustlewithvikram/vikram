@@ -75,6 +75,8 @@ function createBuilding(
   materials: THREE.MeshStandardMaterial[],
   windowInstances: THREE.InstancedMesh,
   windowIndex: { value: number },
+  windowFrameInstances: THREE.InstancedMesh,
+  windowFrameIndex: { value: number },
   buildingColliders: THREE.Box3[],
   facadeInstances: THREE.InstancedMesh,
   facadeIndex: { value: number },
@@ -159,8 +161,17 @@ function createBuilding(
   const rows = Math.max(2, floors - 1);
   const windowDummy = new THREE.Object3D();
   const addWindow = (wx: number, wy: number, wz: number, rotationY: number) => {
+    const normalX = Math.sin(rotationY);
+    const normalZ = Math.cos(rotationY);
     windowDummy.position.set(wx, wy, wz);
     windowDummy.rotation.set(0, rotationY, 0);
+    windowDummy.scale.set(1, 1, 1);
+    windowDummy.updateMatrix();
+    if (windowFrameIndex.value < windowFrameInstances.count) {
+      windowFrameInstances.setMatrixAt(windowFrameIndex.value, windowDummy.matrix);
+      windowFrameIndex.value += 1;
+    }
+    windowDummy.position.set(wx + normalX * 0.065, wy, wz + normalZ * 0.065);
     windowDummy.updateMatrix();
     if (windowIndex.value < windowInstances.count) {
       windowInstances.setMatrixAt(windowIndex.value, windowDummy.matrix);
@@ -445,6 +456,10 @@ export default function WorldExperience() {
       clearcoatRoughness: 0.08,
       envMapIntensity: 1.35,
     });
+    const windowFrames = new THREE.MeshStandardMaterial({ color: 0x303b42, metalness: 0.72, roughness: 0.34 });
+    const windowFrameInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1.22, 0.1), windows, 70000);
+    windowFrameInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const windowFrameIndex = { value: 0 };
     const windowInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 1.05, 0.07), windows, 70000);
     windowInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const windowIndex = { value: 0 };
@@ -473,7 +488,7 @@ export default function WorldExperience() {
           const width = 8 + (seed % 4) * 1.4;
           const depth = 8 + ((seed * 3) % 4) * 1.2;
           const floors = 3 + (seed % 8);
-          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex);
+          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, windowFrameInstances, windowFrameIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex);
           seed++;
         }
       }
@@ -489,6 +504,9 @@ export default function WorldExperience() {
       else colliderBuckets.set(key, [collider]);
     }
 
+    windowFrameInstances.count = windowFrameIndex.value;
+    windowFrameInstances.instanceMatrix.needsUpdate = true;
+    windowFrameInstances.computeBoundingSphere();
     windowInstances.count = windowIndex.value;
     windowInstances.instanceMatrix.needsUpdate = true;
     windowInstances.computeBoundingSphere();
@@ -502,7 +520,7 @@ export default function WorldExperience() {
     facadeInstances.receiveShadow = true;
     balconyInstances.castShadow = true;
     balconyInstances.receiveShadow = true;
-    scene.add(windowInstances, facadeInstances, balconyInstances);
+    scene.add(windowFrameInstances, windowInstances, facadeInstances, balconyInstances);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x668d55, roughness: 0.98 }));
