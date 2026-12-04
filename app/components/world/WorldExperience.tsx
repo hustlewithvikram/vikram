@@ -180,7 +180,7 @@ function createAvatar(scene: THREE.Scene) {
     }
   });
   scene.add(root);
-  return { root, armPivots, legPivots };
+  return { root, torso, head, armPivots, legPivots };
 }
 
 export default function WorldExperience() {
@@ -238,6 +238,21 @@ export default function WorldExperience() {
     const coolFill = new THREE.DirectionalLight(0x9dbbd7, 0.8);
     coolFill.position.set(65, 25, -80);
     scene.add(coolFill);
+
+    // A slow, continuous day/night cycle keeps the city feeling alive.
+    const skyColor = new THREE.Color(0xd99a79);
+    const nightColor = new THREE.Color(0x111b2b);
+    const dayColor = new THREE.Color(0x8db9d1);
+    const sunsetColor = new THREE.Color(0xd98b70);
+    const sunOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(8, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffd39a, fog: false }),
+    );
+    const moonOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(5.5, 18, 14),
+      new THREE.MeshBasicMaterial({ color: 0xdce7f5, fog: false }),
+    );
+    scene.add(sunOrb, moonOrb);
 
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x9b998d, roughness: 1 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), groundMat);
@@ -426,6 +441,8 @@ export default function WorldExperience() {
       inputRef.current.joystickY = 0;
       inputRef.current.touches.clear();
       inputRef.current.mouseLooking = false;
+      inputRef.current.sprinting = false;
+      setSprinting(false);
       setStick((s) => ({ ...s, visible: false }));
     };
 
@@ -563,8 +580,10 @@ export default function WorldExperience() {
       avatar.legPivots[0].rotation.x = moving ? Math.sin(walkPhase) * 0.65 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
       avatar.legPivots[1].rotation.x = moving ? Math.sin(walkPhase + Math.PI) * 0.65 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
       avatar.armPivots[0].rotation.x = moving ? Math.sin(walkPhase + Math.PI) * 0.42 : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
-      avatar.armPivots[1].rotation.x = moving ? Math.sin(walkPhase) * 0.42 : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
-      avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * 0.035 : 0;
+      avatar.armPivots[1].rotation.x = moving ? Math.sin(walkPhase) * (input.sprinting ? 0.58 : 0.42) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
+      avatar.torso.rotation.x = moving ? (input.sprinting ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
+      avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
+      avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
       const horizontal = Math.cos(input.cameraPitch) * input.zoom;
       desiredCamera.set(
@@ -575,6 +594,32 @@ export default function WorldExperience() {
       camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
       lookTarget.set(avatar.root.position.x, avatar.root.position.y + 1.5, avatar.root.position.z);
       camera.lookAt(lookTarget);
+
+      // One complete cycle takes four minutes: warm sunrise, daylight, sunset and night.
+      const cycle = (clock.elapsedTime / 240) * Math.PI * 2 + 0.85;
+      const sunHeight = Math.sin(cycle);
+      const daylight = THREE.MathUtils.clamp((sunHeight + 0.12) / 0.72, 0.035, 1);
+      const sunsetBlend = 1 - THREE.MathUtils.clamp(Math.abs(sunHeight - 0.06) / 0.34, 0, 1);
+      skyColor.copy(nightColor).lerp(dayColor, daylight).lerp(sunsetColor, sunsetBlend * 0.58);
+      scene.background = skyColor;
+      scene.fog.color.copy(skyColor);
+      scene.fog.near = 65 + daylight * 25;
+      scene.fog.far = 205 + daylight * 85;
+      sun.position.set(Math.cos(cycle) * 145, sunHeight * 125 + 8, 55);
+      sun.intensity = 0.18 + daylight * 3.25;
+      sun.color.setRGB(
+        THREE.MathUtils.lerp(0.58, 1, daylight),
+        THREE.MathUtils.lerp(0.68, 0.78, daylight),
+        THREE.MathUtils.lerp(0.9, 0.62, daylight),
+      );
+      hemi.intensity = 0.32 + daylight * 1.72;
+      coolFill.intensity = 0.22 + (1 - daylight) * 0.7;
+      windows.emissiveIntensity = 0.18 + (1 - daylight) * 1.55;
+      lampMat.emissiveIntensity = 0.25 + (1 - daylight) * 2.6;
+      sunOrb.position.set(Math.cos(cycle) * 230, sunHeight * 175 + 22, -115);
+      sunOrb.visible = sunHeight > -0.08;
+      moonOrb.position.set(-Math.cos(cycle) * 220, -sunHeight * 165 + 22, -120);
+      moonOrb.visible = sunHeight < 0.08;
       renderer.render(scene, camera);
     };
     animate();
