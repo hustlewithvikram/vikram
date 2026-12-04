@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -143,35 +144,44 @@ function createTree(scene: THREE.Scene, x: number, z: number, scale: number, tru
 
 function createCar(scene: THREE.Scene, x: number, z: number, color: number, rotation = 0) {
   const group = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.32 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x273b49, metalness: 0.35, roughness: 0.18 });
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x151719, roughness: 0.95 });
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.62, 4.1), paint);
-  chassis.position.y = 0.7;
-  chassis.castShadow = true;
-  group.add(chassis);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.72, 2.05), glass);
-  cabin.position.set(0, 1.32, -0.15);
-  cabin.castShadow = true;
-  group.add(cabin);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.2, 14), rubber);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(sx * 1.02, 0.43, sz * 1.28);
-    group.add(wheel);
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.48, roughness: 0.28 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x20272c, metalness: 0.35, roughness: 0.42 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x263d4a, metalness: 0.2, roughness: 0.12, transmission: 0.08, transparent: true, opacity: 0.94 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x111416, roughness: 0.94 });
+  const alloy = new THREE.MeshStandardMaterial({ color: 0xaeb9bd, metalness: 0.82, roughness: 0.24 });
+  const body = new THREE.Mesh(new RoundedBoxGeometry(2.12, 0.58, 4.35, 4, 0.16), paint);
+  body.position.y = 0.72; body.castShadow = true; body.receiveShadow = true; group.add(body);
+  const lower = new THREE.Mesh(new RoundedBoxGeometry(2.08, 0.22, 4.18, 3, 0.08), trim);
+  lower.position.y = 0.48; group.add(lower);
+  const cabin = new THREE.Mesh(new RoundedBoxGeometry(1.72, 0.82, 2.28, 5, 0.18), glass);
+  cabin.position.set(0, 1.34, -0.28); cabin.castShadow = true; group.add(cabin);
+  const roof = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.12, 1.7, 4, 0.07), paint);
+  roof.position.set(0, 1.79, -0.34); group.add(roof);
+  for (const side of [-1, 1]) {
+    const sill = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.16, 2.9, 2, 0.05));
+    sill.material = trim; sill.position.set(side * 1.02, 0.55, -0.05); group.add(sill);
+    for (const end of [-1, 1]) {
+      const wheel = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.24, 24), rubber);
+      tire.rotation.z = Math.PI / 2; wheel.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.255, 20), alloy);
+      rim.rotation.z = Math.PI / 2; wheel.add(rim);
+      wheel.position.set(side * 1.06, 0.43, end * 1.34); group.add(wheel);
+    }
   }
-  const lightMat = new THREE.MeshStandardMaterial({ color: 0xffe5b0, emissive: 0xffb45c, emissiveIntensity: 1.4 });
-  for (const sx of [-0.68, 0.68]) {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.06), lightMat);
-    lamp.position.set(sx, 0.83, 2.08);
-    group.add(lamp);
+  const headlight = new THREE.MeshStandardMaterial({ color: 0xfff1d4, emissive: 0xffd28a, emissiveIntensity: 2.2 });
+  const tailLight = new THREE.MeshStandardMaterial({ color: 0x8f1f20, emissive: 0xff1717, emissiveIntensity: 1.1 });
+  for (const side of [-1, 1]) {
+    const front = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.16, 0.07, 3, 0.035), headlight);
+    front.position.set(side * 0.68, 0.82, 2.17); group.add(front);
+    const rear = new THREE.Mesh(new RoundedBoxGeometry(0.48, 0.16, 0.07, 3, 0.035), tailLight);
+    rear.position.set(side * 0.68, 0.82, -2.17); rear.rotation.y = Math.PI; group.add(rear);
   }
-  group.position.set(x, 0, z);
-  group.rotation.y = rotation;
-  scene.add(group);
+  const bumper = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.18, 0.18, 3, 0.06), trim);
+  bumper.position.set(0, 0.48, 2.18); group.add(bumper);
+  group.position.set(x, 0, z); group.rotation.y = rotation; scene.add(group);
   return group;
 }
-
 function createAvatar(scene: THREE.Scene) {
  const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xa96f52,roughness:.82}),skinLight=new THREE.MeshStandardMaterial({color:0xc58a6b,roughness:.8}),tee=new THREE.MeshStandardMaterial({color:0x477b83,roughness:.94}),teeDark=new THREE.MeshStandardMaterial({color:0x345f68,roughness:.94}),jeans=new THREE.MeshStandardMaterial({color:0x293e59,roughness:.96}),seam=new THREE.MeshStandardMaterial({color:0x52677d,roughness:.96}),shoes=new THREE.MeshStandardMaterial({color:0xe3dfd5,roughness:.92}),sole=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.95}),hair=new THREE.MeshStandardMaterial({color:0x211a17,roughness:.96}),eyes=new THREE.MeshStandardMaterial({color:0x211713});
  const add=(g:THREE.BufferGeometry,m:THREE.Material,p=root,at?:[number,number,number],sc?:[number,number,number])=>{const o=new THREE.Mesh(g,m);if(at)o.position.set(...at);if(sc)o.scale.set(...sc);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
@@ -190,6 +200,7 @@ export default function WorldExperience() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
+  const [driving, setDriving] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
@@ -210,6 +221,7 @@ export default function WorldExperience() {
     touches: new Map<number, { x: number; y: number; role: "move" | "look" }>(),
     mouseLooking: false,
     sprinting: false,
+    vehicleAction: false,
     lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:4,ambientEffects:true,
     lastMouseX: 0,
     lastMouseY: 0,
@@ -440,12 +452,23 @@ export default function WorldExperience() {
     createCar(scene, 92, 48, 0x8b6b45, 0);
 
     // Low-density ambient traffic follows the long east-west avenue.
+    const parkedCars = [
+      createCar(scene, -3.8, 13, 0x9d3f35, 0),
+      createCar(scene, 4.0, -31, 0x425e70, Math.PI),
+      createCar(scene, 49, 3.5, 0xc1b9a7, Math.PI / 2),
+      createCar(scene, -47, -8, 0x343b45, -Math.PI / 2),
+      createCar(scene, 92, 48, 0x8b6b45, 0),
+    ];
     const traffic = [
       createCar(scene, -210, -4.1, 0x547b91, Math.PI / 2),
       createCar(scene, -80, 4.1, 0xb6a28b, -Math.PI / 2),
       createCar(scene, 65, -4.1, 0x9b5145, Math.PI / 2),
       createCar(scene, 205, 4.1, 0x626c62, -Math.PI / 2),
     ];
+    const vehicleState = new Map<THREE.Group, { speed: number }>();
+    [...parkedCars, ...traffic].forEach((car) => vehicleState.set(car, { speed: 0 }));
+    let activeVehicle: THREE.Group | null = null;
+    const carHalfWidth = 1.18, carHalfLength = 2.35;
 
     // A wide waterfront opens up the edge of the city.
     const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 85), new THREE.MeshStandardMaterial({ color: 0x547f8d, roughness: 0.28, metalness: 0.15 }));
@@ -462,6 +485,10 @@ export default function WorldExperience() {
 
     const avatar = createAvatar(scene);
     avatar.root.position.set(0, 0, 8);
+    const staticObstacleBoxes: THREE.Box3[] = [];
+    // Cars use rotated world-space bounds, refreshed every frame for moving traffic.
+    const carBounds = new Map<THREE.Group, THREE.Box3>();
+    [...parkedCars, ...traffic].forEach((car) => carBounds.set(car, new THREE.Box3()));
     const clock = new THREE.Clock();
     let frame = 0;
     let walkPhase = 0;
@@ -486,6 +513,7 @@ export default function WorldExperience() {
 
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      if (key === "e" && !event.repeat) inputRef.current.vehicleAction = true;
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
       inputRef.current.keys[key] = true;
     };
@@ -677,12 +705,45 @@ export default function WorldExperience() {
       const input = inputRef.current;
       motes.visible = input.ambientEffects;
       clouds.forEach((cloud) => { cloud.visible = input.ambientEffects; });
+      // Refresh rotated car AABBs so both parked and moving vehicles block the player.
+      for (const [car, bounds] of carBounds) {
+        const yaw = car.rotation.y;
+        const extentX = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
+        const extentZ = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
+        bounds.min.set(car.position.x - extentX, 0.05, car.position.z - extentZ);
+        bounds.max.set(car.position.x + extentX, 1.9, car.position.z + extentZ);
+      }
       const keys = input.keys;
       const keyForward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
       const keySide = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
       const forwardInput = THREE.MathUtils.clamp(keyForward - input.joystickY, -1, 1);
       const sideInput = THREE.MathUtils.clamp(keySide + input.joystickX, -1, 1);
       const moving = Math.abs(forwardInput) > 0.04 || Math.abs(sideInput) > 0.04;
+      if (input.vehicleAction) {
+        input.vehicleAction = false;
+        if (activeVehicle) {
+          const yaw = activeVehicle.rotation.y;
+          const exitX = activeVehicle.position.x + Math.cos(yaw) * 2.2;
+          const exitZ = activeVehicle.position.z - Math.sin(yaw) * 2.2;
+          avatar.root.position.set(exitX, 0, exitZ);
+          avatar.root.visible = true;
+          activeVehicle = null;
+          setDriving(false);
+        } else {
+          let nearest: THREE.Group | null = null, nearestDistance = 5.5;
+          for (const car of parkedCars) {
+            const distance = Math.hypot(car.position.x - avatar.root.position.x, car.position.z - avatar.root.position.z);
+            if (distance < nearestDistance) { nearest = car; nearestDistance = distance; }
+          }
+          if (nearest) {
+            activeVehicle = nearest;
+            avatar.root.visible = false;
+            input.cameraYaw = nearest.rotation.y;
+            vehicleState.get(nearest)!.speed = 0;
+            setDriving(true);
+          }
+        }
+      }
 
       // Movement is relative to the camera's current heading, not the world's fixed axes.
       direction.set(-Math.sin(input.cameraYaw), 0, -Math.cos(input.cameraYaw));
@@ -692,7 +753,31 @@ export default function WorldExperience() {
         .addScaledVector(right, sideInput);
       if (move.lengthSq() > 1) move.normalize();
 
-      if (moving) {
+      if (activeVehicle) {
+        const state = vehicleState.get(activeVehicle)!;
+        const throttle = forwardInput;
+        const steer = sideInput;
+        state.speed += throttle * 15 * delta;
+        state.speed *= Math.pow(throttle === 0 ? 0.985 : 0.997, delta * 60);
+        state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
+        const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 8, 0.18, 1);
+        activeVehicle.rotation.y += steer * speedFactor * Math.sign(state.speed || 1) * 1.35 * delta;
+        const candidateX = activeVehicle.position.x - Math.sin(activeVehicle.rotation.y) * state.speed * delta;
+        const candidateZ = activeVehicle.position.z - Math.cos(activeVehicle.rotation.y) * state.speed * delta;
+        const yaw = activeVehicle.rotation.y;
+        const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
+        const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
+        const candidate = new THREE.Box3(
+          new THREE.Vector3(candidateX - ex, 0.05, candidateZ - ez),
+          new THREE.Vector3(candidateX + ex, 1.9, candidateZ + ez),
+        );
+        let blocked = false;
+        for (const collider of buildingColliders) if (collider.intersectsBox(candidate)) { blocked = true; break; }
+        if (!blocked) for (const [other, bounds] of carBounds) if (other !== activeVehicle && bounds.intersectsBox(candidate)) { blocked = true; break; }
+        if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
+        else state.speed = 0;
+        avatar.root.position.copy(activeVehicle.position);
+      } else if (moving) {
         const speed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
@@ -702,6 +787,8 @@ export default function WorldExperience() {
           playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
           const blockX = Math.round(x / 44);
           const blockZ = Math.round(z / 44);
+          for (const bounds of carBounds.values()) if (bounds.intersectsBox(playerBounds)) return true;
+          for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(playerBounds)) return true;
           for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
             for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
               const nearby = colliderBuckets.get(`${gx},${gz}`);
@@ -735,15 +822,16 @@ export default function WorldExperience() {
       avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
       avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
+      const followTarget = activeVehicle ?? avatar.root;
       const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
       const horizontal = Math.cos(input.cameraPitch) * followDistance;
       desiredCamera.set(
-        avatar.root.position.x + Math.sin(input.cameraYaw) * horizontal,
-        avatar.root.position.y + 1.6 + Math.sin(input.cameraPitch) * followDistance + 1.2,
-        avatar.root.position.z + Math.cos(input.cameraYaw) * horizontal,
+        followTarget.position.x + Math.sin(input.cameraYaw) * horizontal,
+        followTarget.position.y + 1.6 + Math.sin(input.cameraPitch) * followDistance + 1.2,
+        followTarget.position.z + Math.cos(input.cameraYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
-      lookTarget.set(avatar.root.position.x, avatar.root.position.y + 1.5, avatar.root.position.z);
+      lookTarget.set(followTarget.position.x, followTarget.position.y + (activeVehicle ? 1.25 : 1.5), followTarget.position.z);
       camera.lookAt(lookTarget);
 
       // The configured cycle duration controls sunrise, daylight, sunset and night.
@@ -1009,6 +1097,10 @@ export default function WorldExperience() {
           </section>
         </div>
       )}
+      <button type="button" aria-label={driving ? "Exit vehicle" : "Enter nearby vehicle"} onClick={() => { inputRef.current.vehicleAction = true; }}
+        className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/25 bg-black/40 px-5 py-3 text-xs font-semibold tracking-wide text-white shadow-lg backdrop-blur-xl transition active:scale-95">
+        {driving ? "EXIT VEHICLE · E" : "ENTER VEHICLE · E"}
+      </button>
       <button
         type="button"
         aria-label="Hold to sprint"
