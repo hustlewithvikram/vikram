@@ -90,15 +90,19 @@ function createBuilding(
 }
 
 function createTree(scene: THREE.Scene, x: number, z: number, scale: number, trunkMat: THREE.Material, leafMat: THREE.Material) {
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.23 * scale, 2.6 * scale, 8), trunkMat);
-  trunk.position.set(x, 1.3 * scale, z);
+  const tree = new THREE.Group();
+  tree.position.set(x, 0, z);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.23 * scale, 2.6 * scale, 7), trunkMat);
+  trunk.position.y = 1.3 * scale;
   trunk.castShadow = true;
-  scene.add(trunk);
+  tree.add(trunk);
   const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35 * scale, 1), leafMat);
-  crown.position.set(x, 3.0 * scale, z);
+  crown.position.y = 3.0 * scale;
   crown.scale.set(1, 1.15, 1);
   crown.castShadow = true;
-  scene.add(crown);
+  tree.add(crown);
+  scene.add(tree);
+  return tree;
 }
 
 function createCar(scene: THREE.Scene, x: number, z: number, color: number, rotation = 0) {
@@ -129,6 +133,7 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
   group.position.set(x, 0, z);
   group.rotation.y = rotation;
   scene.add(group);
+  return group;
 }
 
 function createAvatar(scene: THREE.Scene) {
@@ -363,10 +368,11 @@ export default function WorldExperience() {
     scene.add(pond);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4534, roughness: 1 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x405d43, roughness: 1 });
+    const windTrees: THREE.Group[] = [];
     for (let i = 0; i < 30; i++) {
       const angle = (i / 30) * Math.PI * 2;
       const radius = 12 + (i % 3) * 2.3;
-      createTree(scene, 22 + Math.cos(angle) * radius, -22 + Math.sin(angle) * radius, 0.8 + (i % 4) * 0.12, trunkMat, leafMat);
+      windTrees.push(createTree(scene, 22 + Math.cos(angle) * radius, -22 + Math.sin(angle) * radius, 0.8 + (i % 4) * 0.12, trunkMat, leafMat));
     }
 
     // Street furniture and warm pools of light.
@@ -396,6 +402,14 @@ export default function WorldExperience() {
     createCar(scene, -47, -8, 0x343b45, -Math.PI / 2);
     createCar(scene, 92, 48, 0x8b6b45, 0);
 
+    // Low-density ambient traffic follows the long east-west avenue.
+    const traffic = [
+      createCar(scene, -210, -4.1, 0x547b91, Math.PI / 2),
+      createCar(scene, -80, 4.1, 0xb6a28b, -Math.PI / 2),
+      createCar(scene, 65, -4.1, 0x9b5145, Math.PI / 2),
+      createCar(scene, 205, 4.1, 0x626c62, -Math.PI / 2),
+    ];
+
     // A wide waterfront opens up the edge of the city.
     const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 85), new THREE.MeshStandardMaterial({ color: 0x547f8d, roughness: 0.28, metalness: 0.15 }));
     water.rotation.x = -Math.PI / 2;
@@ -406,7 +420,7 @@ export default function WorldExperience() {
     promenade.position.set(0, 0.02, -250);
     scene.add(promenade);
     for (let x = -290; x <= 290; x += 9) {
-      createTree(scene, x, -242, 0.9, trunkMat, leafMat);
+      windTrees.push(createTree(scene, x, -242, 0.9, trunkMat, leafMat));
     }
 
     const avatar = createAvatar(scene);
@@ -539,9 +553,25 @@ export default function WorldExperience() {
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
 
+    const waterMaterial = water.material as THREE.MeshStandardMaterial;
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.04);
+      const elapsed = clock.elapsedTime;
+      // Gentle wind keeps foliage alive without adding extra lights or draw calls.
+      windTrees.forEach((tree, index) => {
+        tree.rotation.z = Math.sin(elapsed * 0.72 + index * 0.61) * 0.018;
+        tree.rotation.x = Math.cos(elapsed * 0.58 + index * 0.47) * 0.012;
+      });
+      // Traffic loops through the avenue in opposite directions.
+      traffic.forEach((car, index) => {
+        const direction = index % 2 === 0 ? 1 : -1;
+        car.position.x += direction * delta * (index % 2 === 0 ? 5.2 : 4.4);
+        if (car.position.x > 315) car.position.x = -315;
+        if (car.position.x < -315) car.position.x = 315;
+      });
+      water.position.y = -0.12 + Math.sin(elapsed * 0.7) * 0.025;
+      waterMaterial.roughness = 0.25 + (Math.sin(elapsed * 0.45) + 1) * 0.035;
       const input = inputRef.current;
       const keys = input.keys;
       const keyForward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
