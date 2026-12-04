@@ -56,7 +56,6 @@ function createBuilding(
     mesh.setMatrixAt(counter.value++, dummy.matrix);
   };
   const frontFace = z + depth / 2 + 0.09;
-  const sideFace = x + width / 2 + 0.09;
   // Vertical corner pilasters and floor-level horizontal bands.
   for (const side of [-1, 1]) {
     addFacadeDetail(facadeInstances, facadeIndex, x + side * (width / 2 - 0.16), height / 2, frontFace, 0.18, height, 0.12);
@@ -691,7 +690,9 @@ export default function WorldExperience() {
     const motes = new THREE.Points(moteGeometry, moteMaterial);
     motes.frustumCulled = false;
     scene.add(motes);
+    let pageVisible = !document.hidden;
     const animate = () => {
+      if (!pageVisible) return;
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.04);
       const elapsed = clock.elapsedTime;
@@ -827,9 +828,21 @@ export default function WorldExperience() {
       moonOrb.visible = sunHeight < 0.08;
       renderer.render(scene, camera);
     };
+    const onVisibilityChange = () => {
+      pageVisible = !document.hidden;
+      if (!pageVisible) {
+        cancelAnimationFrame(frame);
+      } else {
+        // Reset the frame delta after a background pause to avoid a movement jump.
+        clock.getDelta();
+        frame = requestAnimationFrame(animate);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     animate();
 
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -840,11 +853,21 @@ export default function WorldExperience() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      const disposedGeometries = new Set<THREE.BufferGeometry>();
+      const disposedMaterials = new Set<THREE.Material>();
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
+          if (!disposedGeometries.has(obj.geometry)) {
+            disposedGeometries.add(obj.geometry);
+            obj.geometry.dispose();
+          }
           const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-          materials.forEach((material) => material.dispose());
+          materials.forEach((material) => {
+            if (!disposedMaterials.has(material)) {
+              disposedMaterials.add(material);
+              material.dispose();
+            }
+          });
         }
       });
       renderer.dispose();
