@@ -82,11 +82,9 @@ function createAvatar(scene: THREE.Scene) {
 
 export default function WorldExperience() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const gameRef = useRef<{ player: THREE.Group; renderer: THREE.WebGLRenderer; scene: THREE.Scene } | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId | null>(null);
   const [nearbySection, setNearbySection] = useState<SectionId | null>(null);
   const [intro, setIntro] = useState(true);
-  const [manual, setManual] = useState(false);
   const [mobileDirection, setMobileDirection] = useState("");
   const keys = useRef<Record<string, boolean>>({});
   const mobileDirectionRef = useRef("");
@@ -189,7 +187,7 @@ export default function WorldExperience() {
       if (!isManual) {
         introElapsed += delta;
         if (introElapsed < 5.2) { forward = 1; moving = true; }
-        else { isManual = true; manualRef.current = true; setManual(true); }
+        else { isManual = true; manualRef.current = true; }
       } else {
         const state = keys.current;
         forward = (state.w || state.arrowup ? 1 : 0) - (state.s || state.arrowdown ? 1 : 0);
@@ -225,7 +223,6 @@ export default function WorldExperience() {
       renderer.render(scene, camera);
     };
     animate();
-    gameRef.current = { player: avatar.root, renderer, scene };
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
@@ -245,7 +242,6 @@ export default function WorldExperience() {
       scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const materials = Array.isArray(obj.material) ? obj.material : [obj.material]; materials.forEach((material) => material.dispose()); } });
       renderer.dispose();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
-      gameRef.current = null;
     };
   }, []);
 
@@ -286,7 +282,7 @@ export default function WorldExperience() {
           <h1 className="mt-3 text-4xl font-semibold leading-[0.98] tracking-[-0.06em] sm:text-5xl">A portfolio you can <span className="text-orange-300">walk through.</span></h1>
           <p className="mt-4 text-sm leading-7 text-white/70">Explore my work through a small city built around the things I create. The camera follows close behind as the journey begins.</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-xs text-white/70"><div className="rounded-2xl bg-white/5 p-3"><b className="block text-white">W A S D</b>Move around</div><div className="rounded-2xl bg-white/5 p-3"><b className="block text-white">E</b>Explore a location</div></div>
-          <button onClick={() => { setIntro(false); manualRef.current = true; setManual(true); }} className="mt-6 w-full rounded-full bg-orange-400 px-5 py-3.5 text-sm font-bold text-[#171d25] transition hover:bg-orange-300">Start exploring <span aria-hidden="true">→</span></button>
+          <button onClick={() => { setIntro(false); manualRef.current = true; }} className="mt-6 w-full rounded-full bg-orange-400 px-5 py-3.5 text-sm font-bold text-[#171d25] transition hover:bg-orange-300">Start exploring <span aria-hidden="true">→</span></button>
         </div>
       </div>}
       {selected && <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/35 p-4 backdrop-blur-md sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveSection(null); }}>
