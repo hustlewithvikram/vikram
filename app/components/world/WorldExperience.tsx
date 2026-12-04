@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
+import { createRapierVehiclePhysics, type RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -589,6 +590,27 @@ export default function WorldExperience() {
       // Keep the existing collision resolver as a safe fallback if WebAssembly
       // initialization fails on a browser or device.
     });
+
+    const parkedVehicleIds = new Map<THREE.Group, string>();
+    parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
+    let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
+    let vehiclePhysicsDisposed = false;
+    void createRapierVehiclePhysics(
+      buildingColliders,
+      staticObstacleBoxes,
+      parkedCars.map((car, index) => ({
+        id: "parked-" + index,
+        x: car.position.x,
+        z: car.position.z,
+        rotation: car.rotation.y,
+      })),
+    ).then((physics) => {
+      if (vehiclePhysicsDisposed) physics.dispose();
+      else rapierVehiclePhysics = physics;
+    }).catch(() => {
+      // Keep the existing arcade vehicle resolver as a runtime fallback.
+    });
+
     const clock = new THREE.Clock();
     let frame = 0;
     let walkPhase = 0;
@@ -928,46 +950,61 @@ export default function WorldExperience() {
 
       if (activeVehicle) {
         const state = vehicleState.get(activeVehicle)!;
-        const throttle = forwardInput;
-        const steer = sideInput;
-        state.speed += throttle * 15 * delta;
-        state.speed *= Math.pow(throttle === 0 ? 0.985 : 0.997, delta * 60);
-        state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
-        const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 8, 0.18, 1);
-        activeVehicle.rotation.y += steer * speedFactor * Math.sign(state.speed || 1) * 1.35 * delta;
-        const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
-        const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
-        const yaw = activeVehicle.rotation.y;
-        const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
-        const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
-        const candidate = new THREE.Box3(
-          new THREE.Vector3(candidateX - ex, 0.05, candidateZ - ez),
-          new THREE.Vector3(candidateX + ex, 1.9, candidateZ + ez),
-        );
-        let blocked = false;
-        // Check only the 3x3 block neighbourhood touched by the vehicle.
-        const candidateBlockX = Math.round(candidateX / 44);
-        const candidateBlockZ = Math.round(candidateZ / 44);
-        for (let gx = candidateBlockX - 1; gx <= candidateBlockX + 1 && !blocked; gx++) {
-          for (let gz = candidateBlockZ - 1; gz <= candidateBlockZ + 1 && !blocked; gz++) {
-            const key = `${gx},${gz}`;
-            const nearbyBuildings = colliderBuckets.get(key);
-            if (nearbyBuildings) for (const collider of nearbyBuildings) {
-              if (collider.intersectsBox(candidate)) { blocked = true; break; }
-            }
-            const nearbyTrees = staticObstacleBuckets.get(key);
-            if (!blocked && nearbyTrees) for (const collider of nearbyTrees) {
-              if (collider.intersectsBox(candidate)) { blocked = true; break; }
+        if (rapierVehiclePhysics) {
+          const vehicleId = parkedVehicleIds.get(activeVehicle)!;
+          rapierVehiclePhysics.step(delta, vehicleId, {
+            throttle: forwardInput,
+            steering: sideInput,
+          });
+          const transform = rapierVehiclePhysics.getTransform(vehicleId);
+          if (transform) {
+            activeVehicle.position.set(transform.x, 0, transform.z);
+            activeVehicle.rotation.y = transform.rotation;
+            state.speed = transform.speed;
+          }
+        } else {
+          // Fallback remains available if Rapier's vehicle world cannot initialize.
+          state.speed += forwardInput * 15 * delta;
+          state.speed *= Math.pow(forwardInput === 0 ? 0.985 : 0.997, delta * 60);
+          state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
+          const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 8, 0.18, 1);
+          activeVehicle.rotation.y += sideInput * speedFactor * Math.sign(state.speed || 1) * 1.35 * delta;
+          const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
+          const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
+          const yaw = activeVehicle.rotation.y;
+          const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
+          const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
+          const candidate = new THREE.Box3(
+            new THREE.Vector3(candidateX - ex, 0.05, candidateZ - ez),
+            new THREE.Vector3(candidateX + ex, 1.9, candidateZ + ez),
+          );
+          let blocked = false;
+          const candidateBlockX = Math.round(candidateX / 44);
+          const candidateBlockZ = Math.round(candidateZ / 44);
+          for (let gx = candidateBlockX - 1; gx <= candidateBlockX + 1 && !blocked; gx++) {
+            for (let gz = candidateBlockZ - 1; gz <= candidateBlockZ + 1 && !blocked; gz++) {
+              const key = gx + "," + gz;
+              const nearbyBuildings = colliderBuckets.get(key);
+              if (nearbyBuildings) for (const collider of nearbyBuildings) {
+                if (collider.intersectsBox(candidate)) { blocked = true; break; }
+              }
+              const nearbyTrees = staticObstacleBuckets.get(key);
+              if (!blocked && nearbyTrees) for (const collider of nearbyTrees) {
+                if (collider.intersectsBox(candidate)) { blocked = true; break; }
+              }
             }
           }
+          if (!blocked) carBounds.forEach((bounds, other) => {
+            if (other !== activeVehicle && bounds.intersectsBox(candidate)) blocked = true;
+          });
+          if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
+          else state.speed = 0;
         }
-        if (!blocked) carBounds.forEach((bounds, other) => {
-          if (other !== activeVehicle && bounds.intersectsBox(candidate)) blocked = true;
-        });
-        if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
-        else state.speed = 0;
         avatar.root.position.copy(activeVehicle.position);
-      } else if (moving) {
+      } else {
+        rapierVehiclePhysics?.step(delta, null, { throttle: 0, steering: 0 });
+      }
+      if (!activeVehicle && moving) {
         const speed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
@@ -1085,6 +1122,9 @@ export default function WorldExperience() {
       physicsDisposed = true;
       rapierPhysics?.dispose();
       rapierPhysics = null;
+      vehiclePhysicsDisposed = true;
+      rapierVehiclePhysics?.dispose();
+      rapierVehiclePhysics = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
