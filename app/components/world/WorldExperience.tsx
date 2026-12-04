@@ -260,6 +260,22 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
   }
   const bumper = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.18, 0.18, 3, 0.06), trim);
   bumper.position.set(0, 0.48, 2.18); group.add(bumper);
+  // Small exterior details give each vehicle a more believable road-going silhouette.
+  const grille = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.16, 0.035, 3, 0.025), alloy);
+  grille.position.set(0, 0.66, 2.205); group.add(grille);
+  const frontPlate = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.095, 0.025, 2, 0.012), new THREE.MeshStandardMaterial({ color: 0xd9dedb, roughness: 0.72 }));
+  frontPlate.position.set(0, 0.48, 2.28); group.add(frontPlate);
+  const rearPlate = frontPlate.clone(); rearPlate.position.set(0, 0.48, -2.205); rearPlate.rotation.y = Math.PI; group.add(rearPlate);
+  for (const side of [-1, 1]) {
+    const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.2), trim);
+    mirrorStem.position.set(side * 0.91, 1.32, 0.58); group.add(mirrorStem);
+    const mirror = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.13, 0.16, 3, 0.045), glass);
+    mirror.position.set(side * 1.02, 1.38, 0.58); group.add(mirror);
+    const handle = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.045, 0.035, 2, 0.012), alloy);
+    handle.position.set(side * 1.075, 0.98, 0.22); group.add(handle);
+    const indicator = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.055, 0.035, 2, 0.012), headlight);
+    indicator.position.set(side * 0.94, 0.82, 2.13); group.add(indicator);
+  }
   group.userData.wheels = wheels;
   group.userData.frontWheels = frontWheels;
   group.position.set(x, 0, z); group.rotation.y = rotation; scene.add(group);
