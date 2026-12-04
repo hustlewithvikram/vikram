@@ -934,26 +934,27 @@ export default function WorldExperience() {
     const medianSoil = new THREE.InstancedMesh(new THREE.BoxGeometry(27.7, 0.08, 1.18), medianSoilMat, 12);
     const medianPlants = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 1), medianPlantMat, 96);
     let medianPlantCount = 0;
+    const medianDummy = new THREE.Object3D();
     for (let segment = 0; segment < 12; segment++) {
       const x = -242 + segment * 44;
-      crossDummy.position.set(x, 0.11, 0);
-      crossDummy.rotation.set(0, 0, 0);
-      crossDummy.scale.set(1, 1, 1);
-      crossDummy.updateMatrix();
-      medianCurb.setMatrixAt(segment, crossDummy.matrix);
-      crossDummy.position.y = 0.24;
-      crossDummy.scale.set(1, 1, 1);
-      crossDummy.updateMatrix();
-      medianSoil.setMatrixAt(segment, crossDummy.matrix);
+      medianDummy.position.set(x, 0.11, 0);
+      medianDummy.rotation.set(0, 0, 0);
+      medianDummy.scale.set(1, 1, 1);
+      medianDummy.updateMatrix();
+      medianCurb.setMatrixAt(segment, medianDummy.matrix);
+      medianDummy.position.y = 0.24;
+      medianDummy.scale.set(1, 1, 1);
+      medianDummy.updateMatrix();
+      medianSoil.setMatrixAt(segment, medianDummy.matrix);
       for (let plantIndex = 0; plantIndex < 8; plantIndex++) {
         const px = x - 11.5 + plantIndex * 3.25;
         const pz = plantIndex % 2 === 0 ? -0.18 : 0.18;
         const scale = 0.62 + (plantIndex % 3) * 0.12;
-        crossDummy.position.set(px, 0.34 * scale, pz);
-        crossDummy.scale.set(scale * 1.1, scale * 0.85, scale);
-        crossDummy.rotation.set(0, plantIndex * 0.7, 0);
-        crossDummy.updateMatrix();
-        medianPlants.setMatrixAt(medianPlantCount++, crossDummy.matrix);
+        medianDummy.position.set(px, 0.42 * scale, pz);
+        medianDummy.scale.set(scale * 1.1, scale * 0.85, scale);
+        medianDummy.rotation.set(0, plantIndex * 0.7, 0);
+        medianDummy.updateMatrix();
+        medianPlants.setMatrixAt(medianPlantCount++, medianDummy.matrix);
       }
     }
     medianCurb.count = 12;
