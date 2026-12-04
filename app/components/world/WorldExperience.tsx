@@ -635,6 +635,7 @@ export default function WorldExperience() {
     window.addEventListener("blur", onBlur);
 
     const waterMaterial = water.material as THREE.MeshStandardMaterial;
+    const cloudHighlight = new THREE.Color(0xffffff);
 
     // Distant soft cloud clusters add depth without casting expensive shadows.
     const cloudGeometry = new THREE.SphereGeometry(1, 8, 6);
@@ -790,7 +791,7 @@ export default function WorldExperience() {
         THREE.MathUtils.lerp(0.9, 0.62, daylight),
       );
       hemi.intensity = 0.32 + daylight * 1.72;
-      cloudMaterial.color.copy(skyColor).lerp(new THREE.Color(0xffffff), 0.35);
+      cloudMaterial.color.copy(skyColor).lerp(cloudHighlight, 0.35);
       cloudMaterial.opacity = 0.12 + daylight * 0.25;
       moteMaterial.opacity = 0.12 + daylight * 0.22;
       moteMaterial.color.setHex(daylight > 0.35 ? 0xffd8ad : 0xa8c8ed);
