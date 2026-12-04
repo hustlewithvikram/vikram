@@ -957,10 +957,10 @@ export default function WorldExperience() {
   }, [graphicsQuality, shadowsEnabled]);
 
   const settingsSections = [
-    { id: "general" as const, label: "General", detail: "World preferences", icon: "◈" },
-    { id: "controls" as const, label: "Controls", detail: "Movement and camera", icon: "⌘" },
-    { id: "graphics" as const, label: "Graphics", detail: "Visual quality", icon: "▧" },
-    { id: "audio" as const, label: "Audio", detail: "Sound preferences", icon: "♫" },
+    { id: "general" as const, label: "General", detail: "World preferences" },
+    { id: "controls" as const, label: "Controls", detail: "Movement and camera" },
+    { id: "graphics" as const, label: "Graphics", detail: "Visual quality" },
+    { id: "audio" as const, label: "Audio", detail: "Sound preferences" },
   ];
 
   return (
@@ -997,7 +997,14 @@ export default function WorldExperience() {
                   <button key={section.id} type="button" onClick={() => setSettingsTab(section.id)}
                     aria-current={settingsTab === section.id ? "page" : undefined}
                     className={`flex min-h-[66px] items-center gap-3 rounded-2xl px-2 text-left transition sm:px-3 ${settingsTab === section.id ? "bg-white/15 text-white shadow-inner" : "text-white/55 hover:bg-white/[0.07] hover:text-white"}`}>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.08] text-lg">{section.icon}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.08]">
+                      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-none stroke-current" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {section.id === "general" && <><circle cx="12" cy="12" r="8.5" /><path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.2 5.1 3.2 8.5s-1 6.2-3.2 8.5c-2.2-2.3-3.2-5.1-3.2-8.5s1-6.2 3.2-8.5Z" /></>}
+                        {section.id === "controls" && <><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-.7 2.2a2 2 0 0 1-3.2 1l-2-1.5h-1.8l-2 1.5a2 2 0 0 1-3.2-1l-.7-2.2A4 4 0 0 1 7 8Z" /><path d="M8 11v3m-1.5-1.5h3M16 11.5h.01M18 13.5h.01" /></>}
+                        {section.id === "graphics" && <><rect x="3.5" y="4" width="17" height="13" rx="2" /><path d="M8 21h8m-4-4v4m-5-12h10m-10 3h6" /></>}
+                        {section.id === "audio" && <><path d="M4 10v4h4l5 4V6l-5 4H4Z" /><path d="M17 9a5 5 0 0 1 0 6m2.5-8.5a8.5 8.5 0 0 1 0 11" /></>}
+                      </svg>
+                    </span>
                     <span className="hidden min-w-0 sm:block">
                       <span className="block text-sm font-medium">{section.label}</span>
                       <span className="mt-0.5 block truncate text-[10px] text-white/40">{section.detail}</span>
