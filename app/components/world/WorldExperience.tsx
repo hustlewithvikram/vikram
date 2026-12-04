@@ -438,13 +438,19 @@ export default function WorldExperience() {
         return;
       }
       event.preventDefault();
-      const existingMove = Array.from(input.touches.values()).some((touch) => touch.role === "move");
-      if (!existingMove) {
-        input.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, role: "move" });
+      const bounds = renderer.domElement.getBoundingClientRect();
+      const isMovementSide = event.clientX < bounds.left + bounds.width * 0.5;
+      const hasMovePointer = Array.from(input.touches.values()).some((touch) => touch.role === "move");
+      if (isMovementSide && !hasMovePointer) {
+        // PUBG/BGMI layout: movement stick is anchored at the lower-left.
+        const stickCenterX = bounds.left + 88;
+        const stickCenterY = bounds.bottom - 112;
+        input.touches.set(event.pointerId, { x: stickCenterX, y: stickCenterY, role: "move" });
         input.joystickX = 0;
         input.joystickY = 0;
-        setStick({ visible: true, x: event.clientX, y: event.clientY, dx: 0, dy: 0 });
+        setStick({ visible: true, x: stickCenterX, y: stickCenterY, dx: 0, dy: 0 });
       } else {
+        // The right half is a dedicated look zone and works with one finger.
         input.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, role: "look" });
       }
       renderer.domElement.setPointerCapture(event.pointerId);
@@ -467,7 +473,7 @@ export default function WorldExperience() {
       if (touch.role === "move") {
         const dx = event.clientX - touch.x;
         const dy = event.clientY - touch.y;
-        const radius = 58;
+        const radius = 52;
         const length = Math.hypot(dx, dy);
         const scale = length > radius ? radius / length : 1;
         const clampedX = dx * scale;
@@ -595,17 +601,13 @@ export default function WorldExperience() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-[#171d25]">
       <div ref={mountRef} className="absolute inset-0 touch-none" aria-label="Free-roam 3D city" />
-      {stick.visible && (
+      <div className="pointer-events-none fixed bottom-12 left-6 z-10 hidden h-[128px] w-[128px] rounded-full border border-white/25 bg-black/20 shadow-[0_8px_32px_rgba(0,0,0,0.24)] backdrop-blur-sm md:hidden">
+        <div className="absolute inset-[13px] rounded-full border border-white/10" />
         <div
-          className="pointer-events-none fixed z-10 h-[116px] w-[116px] rounded-full border border-white/35 bg-black/20 shadow-[0_8px_32px_rgba(0,0,0,0.24)] backdrop-blur-sm"
-          style={{ left: stick.x - 58, top: stick.y - 58 }}
-        >
-          <div
-            className="absolute left-1/2 top-1/2 h-[48px] w-[48px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/65 bg-white/55 shadow-lg"
-            style={{ transform: "translate(calc(-50% + " + stick.dx + "px), calc(-50% + " + stick.dy + "px))" }}
-          />
-        </div>
-      )}
+          className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/65 bg-white/55 shadow-lg"
+          style={{ transform: "translate(calc(-50% + " + stick.dx + "px), calc(-50% + " + stick.dy + "px))" }}
+        />
+      </div>
     </main>
   );
 }
