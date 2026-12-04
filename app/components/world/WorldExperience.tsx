@@ -32,6 +32,10 @@ function createBuilding(
   windowInstances: THREE.InstancedMesh,
   windowIndex: { value: number },
   buildingColliders: THREE.Box3[],
+  facadeInstances: THREE.InstancedMesh,
+  facadeIndex: { value: number },
+  balconyInstances: THREE.InstancedMesh,
+  balconyIndex: { value: number },
 ) {
   const height = floors * 3.15;
   const body = addBox(scene, x, height / 2, z, width, height, depth, materials[seed % materials.length]);
@@ -40,6 +44,39 @@ function createBuilding(
   const roof = addBox(scene, x, height + 0.12, z, width + 0.28, 0.24, depth + 0.28,
     new THREE.MeshStandardMaterial({ color: 0x4a4b4d, roughness: 0.9 }));
   roof.castShadow = false;
+
+  // Shared instanced facade details add architectural variety without thousands of draw calls.
+  const dummy = new THREE.Object3D();
+  const addFacadeDetail = (mesh: THREE.InstancedMesh, counter: { value: number }, px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
+    if (counter.value >= mesh.count) return;
+    dummy.position.set(px, py, pz);
+    dummy.scale.set(sx, sy, sz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(counter.value++, dummy.matrix);
+  };
+  const frontFace = z + depth / 2 + 0.09;
+  const sideFace = x + width / 2 + 0.09;
+  // Vertical corner pilasters and floor-level horizontal bands.
+  for (const side of [-1, 1]) {
+    addFacadeDetail(facadeInstances, facadeIndex, x + side * (width / 2 - 0.16), height / 2, frontFace, 0.18, height, 0.12);
+  }
+  for (let floor = 1; floor < floors; floor += 2) {
+    addFacadeDetail(facadeInstances, facadeIndex, x, floor * 3.15, frontFace, width, 0.1, 0.13);
+  }
+  // Some buildings get shallow balconies on alternating floors.
+  if (seed % 3 === 0) {
+    const balconyFloors = Math.min(3, Math.max(1, floors - 2));
+    for (let floor = 1; floor <= balconyFloors; floor++) {
+      const balconyY = floor * 3.15 + 0.35;
+      addFacadeDetail(balconyInstances, balconyIndex, x, balconyY, frontFace + 0.22, width * 0.72, 0.08, 0.48);
+      addFacadeDetail(balconyInstances, balconyIndex, x, balconyY + 0.48, frontFace + 0.42, width * 0.72, 0.08, 0.08);
+    }
+  }
+  // A small commercial canopy gives street-level blocks a storefront silhouette.
+  if (seed % 4 === 0) {
+    addFacadeDetail(balconyInstances, balconyIndex, x, 3.05, frontFace + 0.3, width * 0.78, 0.16, 0.62);
+  }
 
   const frontZ = z + depth / 2 + 0.035;
   const backZ = z - depth / 2 - 0.035;
@@ -322,6 +359,14 @@ export default function WorldExperience() {
     const windowInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 1.05, 0.07), windows, 70000);
     windowInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const windowIndex = { value: 0 };
+    const facadeMaterial = new THREE.MeshStandardMaterial({ color: 0xd0c4b2, roughness: 0.82 });
+    const balconyMaterial = new THREE.MeshStandardMaterial({ color: 0x454b50, metalness: 0.55, roughness: 0.48 });
+    const facadeInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), facadeMaterial, 18000);
+    const balconyInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), balconyMaterial, 9000);
+    facadeInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    balconyInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const facadeIndex = { value: 0 };
+    const balconyIndex = { value: 0 };
     const buildingColliders: THREE.Box3[] = [];
     let seed = 1;
     for (let gx = -5; gx <= 5; gx++) {
@@ -339,7 +384,7 @@ export default function WorldExperience() {
           const width = 8 + (seed % 4) * 1.4;
           const depth = 8 + ((seed * 3) % 4) * 1.2;
           const floors = 3 + (seed % 8);
-          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, buildingColliders);
+          createBuilding(scene, bx, bz, width, depth, floors, seed, buildingMaterials, windowInstances, windowIndex, buildingColliders, facadeInstances, facadeIndex, balconyInstances, balconyIndex);
           seed++;
         }
       }
@@ -348,7 +393,13 @@ export default function WorldExperience() {
     windowInstances.count = windowIndex.value;
     windowInstances.instanceMatrix.needsUpdate = true;
     windowInstances.computeBoundingSphere();
-    scene.add(windowInstances);
+    facadeInstances.count = facadeIndex.value;
+    facadeInstances.instanceMatrix.needsUpdate = true;
+    facadeInstances.computeBoundingSphere();
+    balconyInstances.count = balconyIndex.value;
+    balconyInstances.instanceMatrix.needsUpdate = true;
+    balconyInstances.computeBoundingSphere();
+    scene.add(windowInstances, facadeInstances, balconyInstances);
 
     // Central park: grass, paths, trees, benches and a reflecting pond.
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x627b55, roughness: 1 }));
