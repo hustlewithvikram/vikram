@@ -438,7 +438,7 @@ export default function WorldExperience() {
         return;
       }
       event.preventDefault();
-      const existingMove = [...input.touches.values()].some((touch) => touch.role === "move");
+      const existingMove = Array.from(input.touches.values()).some((touch) => touch.role === "move");
       if (!existingMove) {
         input.touches.set(event.pointerId, { x: event.clientX, y: event.clientY, role: "move" });
         input.joystickX = 0;
