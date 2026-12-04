@@ -191,7 +191,7 @@ export default function WorldExperience() {
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [graphicsQuality, setGraphicsQuality] = useState<"performance" | "balanced" | "high">("balanced");
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
@@ -848,6 +848,7 @@ export default function WorldExperience() {
     { id: "controls" as const, label: "Controls", detail: "Movement and camera" },
     { id: "graphics" as const, label: "Graphics", detail: "Visual quality" },
     { id: "world" as const, label: "World", detail: "Time and atmosphere" },
+    { id: "map" as const, label: "Map", detail: "World size and layout" },
   ];
 
   return (
@@ -873,7 +874,7 @@ export default function WorldExperience() {
       </button>
       {settingsOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-label="World settings" className="flex max-h-[min(760px,92dvh)] w-full max-w-[860px] min-w-0 overflow-hidden rounded-[26px] border border-white/15 bg-[#172029]/90 text-white shadow-[0_24px_100px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
+          <section role="dialog" aria-modal="true" aria-label="World settings" className="flex max-h-[min(760px,92dvh)] w-full max-w-[860px] min-w-0 overflow-hidden rounded-[32px] border border-white/10 bg-[#172029]/88 text-white shadow-[0_24px_100px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
             <aside className="flex w-[68px] shrink-0 flex-col border-r border-white/10 bg-white/[0.035] p-1.5 sm:w-[196px] sm:p-4">
               <div className="mb-5 hidden px-2 pt-2 sm:block">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">World menu</p>
@@ -883,13 +884,14 @@ export default function WorldExperience() {
                 {settingsSections.map((section) => (
                   <button key={section.id} type="button" onClick={() => setSettingsTab(section.id)}
                     aria-current={settingsTab === section.id ? "page" : undefined}
-                    className={`flex min-h-[58px] min-w-0 items-center justify-center gap-2 rounded-2xl px-1.5 text-left transition sm:justify-start sm:px-3 ${settingsTab === section.id ? "bg-white/15 text-white shadow-inner" : "text-white/55 hover:bg-white/[0.07] hover:text-white"}`}>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.08]">
+                    className={`flex min-h-[58px] min-w-0 items-center justify-center gap-2 rounded-[24px] px-1.5 text-left transition sm:justify-start sm:px-3 ${settingsTab === section.id ? "bg-white/15 text-white shadow-inner" : "text-white/55 hover:bg-white/[0.07] hover:text-white"}`}>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[18px] bg-white/[0.08]">
                       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-none stroke-current" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         {section.id === "general" && <><circle cx="12" cy="12" r="8.5" /><path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.2 5.1 3.2 8.5s-1 6.2-3.2 8.5c-2.2-2.3-3.2-5.1-3.2-8.5s1-6.2 3.2-8.5Z" /></>}
                         {section.id === "controls" && <><path d="M7 8h10a4 4 0 0 1 3.8 5.2l-.7 2.2a2 2 0 0 1-3.2 1l-2-1.5h-1.8l-2 1.5a2 2 0 0 1-3.2-1l-.7-2.2A4 4 0 0 1 7 8Z" /><path d="M8 11v3m-1.5-1.5h3M16 11.5h.01M18 13.5h.01" /></>}
                         {section.id === "graphics" && <><rect x="3.5" y="4" width="17" height="13" rx="2" /><path d="M8 21h8m-4-4v4m-5-12h10m-10 3h6" /></>}
                         {section.id === "world" && <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v8.5l5.5 3.2" /></>}
+                        {section.id === "map" && <><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5z" /><path d="M9 4v13.5m6-11v13.5" /></>}
                       </svg>
                     </span>
                     <span className="hidden min-w-0 sm:block">
@@ -914,15 +916,15 @@ export default function WorldExperience() {
               </div>
               {settingsTab === "general" && (
                 <div className="space-y-3">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">World experience</p>
                     <p className="mt-1 text-xs leading-relaxed text-white/45">Explore the city freely. The environment transitions automatically through sunrise, daylight, sunset and night.</p>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Movement</p>
                     <p className="mt-1 text-xs text-white/45">WASD or arrow keys on desktop. Use the left joystick on touch screens.</p>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Camera</p>
                     <p className="mt-1 text-xs text-white/45">Drag with the mouse or swipe the right side of the screen to look around.</p>
                   </div>
@@ -930,7 +932,7 @@ export default function WorldExperience() {
               )}
               {settingsTab === "controls" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div><p className="text-sm font-medium">Camera sensitivity</p><p className="mt-1 text-xs text-white/45">Adjust how quickly the camera rotates</p></div>
                       <span className="text-xs tabular-nums text-white/65">{lookSensitivity.toFixed(1)}×</span>
@@ -938,16 +940,16 @@ export default function WorldExperience() {
                     <input aria-label="Camera sensitivity" type="range" min="0.4" max="2" step="0.1" value={lookSensitivity} onChange={(event) => setLookSensitivity(Number(event.target.value))} className="mt-5 w-full accent-white" />
                     <div className="mt-1 flex justify-between text-[10px] text-white/35"><span>Slow</span><span>Fast</span></div>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3 sm:p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Walking speed</p><p className="mt-1 text-xs text-white/45">Normal movement pace</p></div><span className="text-xs tabular-nums text-white/65">{walkSpeed.toFixed(1)}</span></div><input aria-label="Walking speed" type="range" min="3" max="12" step=".5" value={walkSpeed} onChange={e=>setWalkSpeed(Number(e.target.value))} className="mt-4 w-full accent-white" />
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Running speed</p><p className="mt-1 text-xs text-white/45">Hold Shift or sprint</p></div><span className="text-xs tabular-nums text-white/65">{runSpeed.toFixed(1)}</span></div><input aria-label="Running speed" type="range" min="6" max="18" step=".5" value={runSpeed} onChange={e=>setRunSpeed(Number(e.target.value))} className="mt-4 w-full accent-white" />
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3 sm:p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Camera distance</p><p className="mt-1 text-xs text-white/45">Adjust follow-camera distance</p></div><span className="text-xs tabular-nums text-white/65">{cameraDistance.toFixed(1)}</span></div><input aria-label="Camera distance" type="range" min="5" max="15" step=".5" value={cameraDistance} onChange={e=>setCameraDistance(Number(e.target.value))} className="mt-4 w-full accent-white" />
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Field of view</p><p className="mt-1 text-xs text-white/45">Wider view shows more of the city</p></div><span className="text-xs tabular-nums text-white/65">{cameraFov}°</span></div><input aria-label="Camera field of view" type="range" min="50" max="85" value={cameraFov} onChange={e=>setCameraFov(Number(e.target.value))} className="mt-4 w-full accent-white" />
                   </div>
-                  <label className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Invert vertical look</span><span className="mt-1 block text-xs text-white/45">Reverse vertical camera movement.</span></span><input type="checkbox" checked={invertLookY} onChange={e=>setInvertLookY(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <label className="flex min-w-0 items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Invert vertical look</span><span className="mt-1 block text-xs text-white/45">Reverse vertical camera movement.</span></span><input type="checkbox" checked={invertLookY} onChange={e=>setInvertLookY(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Movement keys</p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/70">{["W","A","S","D","SHIFT"].map((key) => <kbd key={key} className="rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5">{key}</kbd>)}</div>
                     <p className="mt-3 text-xs text-white/40">Hold Shift or the sprint button to run.</p>
@@ -956,24 +958,52 @@ export default function WorldExperience() {
               )}
               {settingsTab === "graphics" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Rendering quality</p>
                     <p className="mt-1 text-xs text-white/45">Higher quality uses more GPU power and battery.</p>
                     <div className="mt-4 grid grid-cols-3 gap-2">
                       {(["performance","balanced","high"] as const).map((quality) => (
-                        <button key={quality} type="button" onClick={() => setGraphicsQuality(quality)} className={`rounded-xl border px-2 py-2.5 text-xs capitalize transition ${graphicsQuality === quality ? "border-white/45 bg-white/15 text-white" : "border-white/10 bg-black/10 text-white/55 hover:bg-white/[0.08]"}`}>{quality}</button>
+                        <button key={quality} type="button" onClick={() => setGraphicsQuality(quality)} className={`rounded-[18px] border px-2 py-2.5 text-xs capitalize transition ${graphicsQuality === quality ? "border-white/45 bg-white/15 text-white" : "border-white/10 bg-black/10 text-white/55 hover:bg-white/[0.08]"}`}>{quality}</button>
                       ))}
                     </div>
                   </div>
-                  <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4">
+                  <label className="flex cursor-pointer items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <span><span className="block text-sm font-medium">Dynamic shadows</span><span className="mt-1 block text-xs text-white/45">Real-time sunlight and character shadows</span></span>
                     <input type="checkbox" checked={shadowsEnabled} onChange={(event) => setShadowsEnabled(event.target.checked)} className="h-4 w-4 accent-white" />
                   </label>
                 </div>
               )}
+              {settingsTab === "map" && (
+                <div className="space-y-5">
+                  <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-[#263b42] via-[#1c3038] to-[#17242d] p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">Top-down layout · schematic view</p></div>
+                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">11 × 11 street grid</span>
+                    </div>
+                    <div className="mx-auto mt-4 max-w-[360px] overflow-hidden rounded-[26px] border border-white/15 bg-[#a4a18f] shadow-[0_16px_50px_rgba(0,0,0,.25)]">
+                      <svg viewBox="0 0 320 320" className="block h-auto w-full" role="img" aria-label="Schematic top-down map of the city with a waterfront, street grid, and central park">
+                        <defs><pattern id="city-blocks" width="28.36" height="28.36" patternUnits="userSpaceOnUse"><rect width="28.36" height="28.36" fill="#b6aa96"/><rect x="3" y="3" width="18" height="18" rx="3" fill="#817f79" opacity=".85"/></pattern></defs>
+                        <rect width="320" height="320" fill="#b6aa96"/><rect width="320" height="28" fill="#4c8492"/><path d="M0 29H320" stroke="#d7c5a5" strokeWidth="5"/>
+                        <rect y="34" width="320" height="286" fill="url(#city-blocks)"/>
+                        <path d="M28 30V320 M50 30V320 M72 30V320 M94 30V320 M116 30V320 M138 30V320 M160 30V320 M182 30V320 M204 30V320 M226 30V320 M248 30V320 M270 30V320 M292 30V320 M0 39H320 M0 61H320 M0 83H320 M0 105H320 M0 127H320 M0 149H320 M0 171H320 M0 193H320 M0 215H320 M0 237H320 M0 259H320 M0 281H320 M0 303H320" stroke="#444b4d" strokeWidth="7"/>
+                        <rect x="150" y="139" width="42" height="42" rx="10" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><path d="M171 142V178M153 160H189" stroke="#d9c9a8" strokeWidth="3" strokeLinecap="round"/><circle cx="180" cy="149" r="5" fill="#54808a" stroke="#d8e5df" strokeWidth="1.5"/><circle cx="160" cy="170" r="5" fill="#78946b"/><circle cx="160" cy="296" r="5" fill="#f2d39b" stroke="#26343a" strokeWidth="2"/>
+                        <text x="160" y="19" fill="#e8f4f4" fontSize="9" textAnchor="middle" letterSpacing="2">WATERFRONT</text><text x="171" y="196" fill="#f3f4e9" fontSize="8" textAnchor="middle" letterSpacing="1">CENTRAL PARK</text>
+                      </svg>
+                    </div>
+                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[10px] text-white/60"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#4c8492]"/>Waterfront</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#817f79]"/>City blocks</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#607e59]"/>Central park</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#f2d39b]"/>Spawn area</span></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · square</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Walkable bounds</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">570 × 565</p><p className="mt-1 text-[11px] text-white/45">world units · playable</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">44</p><p className="mt-1 text-[11px] text-white/45">world units between roads</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">13 × 13</p><p className="mt-1 text-[11px] text-white/45">road lines across the map</p></div>
+                  </div>
+                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">The ground plane is 620 × 620 Three.js world units. If one world unit is treated as one metre, that is roughly 620 m × 620 m (0.384 km²). Movement is clamped to a 570 × 565 unit playable rectangle; the waterfront runs along the northern edge.</div>
+                </div>
+              )}
               {settingsTab === "world" && <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Day and night cycle</p><p className="mt-1 text-xs text-white/45">Duration of one full sunrise-to-night cycle.</p></div><span className="text-xs tabular-nums text-white/70">{dayCycleMinutes} min</span></div><input aria-label="Day and night cycle duration" type="range" min="2" max="20" value={dayCycleMinutes} onChange={e=>setDayCycleMinutes(Number(e.target.value))} className="mt-5 w-full accent-white" /></div>
-                <label className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Ambient atmosphere</span><span className="mt-1 block text-xs text-white/45">Toggle drifting clouds and floating particles.</span></span><input type="checkbox" checked={ambientEffects} onChange={e=>setAmbientEffects(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
+                <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Day and night cycle</p><p className="mt-1 text-xs text-white/45">Duration of one full sunrise-to-night cycle.</p></div><span className="text-xs tabular-nums text-white/70">{dayCycleMinutes} min</span></div><input aria-label="Day and night cycle duration" type="range" min="2" max="20" value={dayCycleMinutes} onChange={e=>setDayCycleMinutes(Number(e.target.value))} className="mt-5 w-full accent-white" /></div>
+                <label className="flex min-w-0 items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Ambient atmosphere</span><span className="mt-1 block text-xs text-white/45">Toggle drifting clouds and floating particles.</span></span><input type="checkbox" checked={ambientEffects} onChange={e=>setAmbientEffects(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
               </div>}
             </div>
           </section>
