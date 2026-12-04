@@ -71,7 +71,7 @@ export async function createRapierVehiclePhysics(
   vehicles.forEach((vehicle) => {
     const halfHeight = 0.52;
     const body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
+      RAPIER.RigidBodyDesc.fixed()
         .setTranslation(vehicle.x, halfHeight + 0.04, vehicle.z)
         .setRotation({
           x: 0,
@@ -98,6 +98,7 @@ export async function createRapierVehiclePhysics(
   let accumulator = 0;
   const fixedStep = 1 / 60;
   const maxSubsteps = 4;
+  let currentActiveVehicleId: string | null = null;
 
   const getTransform = (id: string): VehicleTransform | null => {
     const body = bodies.get(id);
@@ -119,6 +120,18 @@ export async function createRapierVehiclePhysics(
   return {
     step(delta, activeVehicleId, input) {
       const dt = Math.min(Math.max(delta, 0), 0.1);
+      if (activeVehicleId !== currentActiveVehicleId) {
+        if (currentActiveVehicleId) {
+          const previousBody = bodies.get(currentActiveVehicleId);
+          previousBody?.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          previousBody?.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          previousBody?.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+        }
+        if (activeVehicleId) {
+          bodies.get(activeVehicleId)?.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+        }
+        currentActiveVehicleId = activeVehicleId;
+      }
       const activeBody = activeVehicleId ? bodies.get(activeVehicleId) : undefined;
 
       if (activeBody) {
