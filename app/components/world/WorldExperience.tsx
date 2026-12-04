@@ -733,10 +733,11 @@ export default function WorldExperience() {
       avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
       avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
-      const horizontal = Math.cos(input.cameraPitch) * input.cameraDistance;
+      const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
+      const horizontal = Math.cos(input.cameraPitch) * followDistance;
       desiredCamera.set(
         avatar.root.position.x + Math.sin(input.cameraYaw) * horizontal,
-        avatar.root.position.y + 1.6 + Math.sin(input.cameraPitch) * input.cameraDistance + 1.2,
+        avatar.root.position.y + 1.6 + Math.sin(input.cameraPitch) * followDistance + 1.2,
         avatar.root.position.z + Math.cos(input.cameraYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
