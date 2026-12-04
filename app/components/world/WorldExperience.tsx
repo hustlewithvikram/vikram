@@ -701,34 +701,43 @@ export default function WorldExperience() {
     motes.frustumCulled = false;
     scene.add(motes);
     let pageVisible = !document.hidden;
+    let ambientAccumulator = 0;
+    let shadowAccumulator = 0;
     const animate = () => {
       if (!pageVisible) return;
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.04);
       const elapsed = clock.elapsedTime;
+      ambientAccumulator += delta;
+      shadowAccumulator += delta;
       clouds.forEach((cloud, index) => {
         cloud.position.x += delta * (0.7 + (index % 3) * 0.18);
         if (cloud.position.x > 330) cloud.position.x = -330;
       });
-      const moteAttribute = moteGeometry.getAttribute("position") as THREE.BufferAttribute;
-      const positions = moteAttribute.array as Float32Array;
-      for (let i = 0; i < moteCount; i++) {
-        const offset = i * 3;
-        positions[offset + 1] += delta * moteDrift[i];
-        positions[offset] += Math.sin(elapsed * 0.35 + i) * delta * 0.12;
-        if (positions[offset + 1] > 13) {
-          positions[offset] = (Math.random() - 0.5) * 34;
-          positions[offset + 1] = 0.8;
-          positions[offset + 2] = (Math.random() - 0.5) * 34;
+      // Particles and foliage are intentionally updated at 12 Hz; the camera and
+      // player remain full-rate while avoiding needless per-frame CPU/GPU uploads.
+      if (ambientAccumulator >= 1 / 12) {
+        const ambientDelta = ambientAccumulator;
+        ambientAccumulator = 0;
+        const moteAttribute = moteGeometry.getAttribute("position") as THREE.BufferAttribute;
+        const positions = moteAttribute.array as Float32Array;
+        for (let i = 0; i < moteCount; i++) {
+          const offset = i * 3;
+          positions[offset + 1] += ambientDelta * moteDrift[i];
+          positions[offset] += Math.sin(elapsed * 0.35 + i) * ambientDelta * 0.12;
+          if (positions[offset + 1] > 13) {
+            positions[offset] = (Math.random() - 0.5) * 34;
+            positions[offset + 1] = 0.8;
+            positions[offset + 2] = (Math.random() - 0.5) * 34;
+          }
         }
+        moteAttribute.needsUpdate = true;
+        windTrees.forEach((tree, index) => {
+          tree.rotation.z = Math.sin(elapsed * 0.72 + index * 0.61) * 0.018;
+          tree.rotation.x = Math.cos(elapsed * 0.58 + index * 0.47) * 0.012;
+        });
       }
-      moteAttribute.needsUpdate = true;
       motes.position.set(avatar.root.position.x, 0, avatar.root.position.z);
-      // Gentle wind keeps foliage alive without adding extra lights or draw calls.
-      windTrees.forEach((tree, index) => {
-        tree.rotation.z = Math.sin(elapsed * 0.72 + index * 0.61) * 0.018;
-        tree.rotation.x = Math.cos(elapsed * 0.58 + index * 0.47) * 0.012;
-      });
       // Traffic loops through the avenue in opposite directions.
       traffic.forEach((car, index) => {
         const direction = index % 2 === 0 ? 1 : -1;
@@ -929,6 +938,10 @@ export default function WorldExperience() {
       sunOrb.visible = sunHeight > -0.08;
       moonOrb.position.set(-Math.cos(cycle) * 220, -sunHeight * 165 + 22, -120);
       moonOrb.visible = sunHeight < 0.08;
+      if (shadowAccumulator >= 0.12) {
+        shadowAccumulator = 0;
+        sun.shadow.needsUpdate = true;
+      }
       renderer.render(scene, camera);
     };
     const onVisibilityChange = () => {
