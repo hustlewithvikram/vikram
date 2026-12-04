@@ -737,13 +737,13 @@ export default function WorldExperience() {
       motes.visible = input.ambientEffects;
       clouds.forEach((cloud) => { cloud.visible = input.ambientEffects; });
       // Refresh rotated car AABBs so both parked and moving vehicles block the player.
-      for (const [car, bounds] of carBounds) {
+      carBounds.forEach((bounds, car) => {
         const yaw = car.rotation.y;
         const extentX = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
         const extentZ = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
         bounds.min.set(car.position.x - extentX, 0.05, car.position.z - extentZ);
         bounds.max.set(car.position.x + extentX, 1.9, car.position.z + extentZ);
-      }
+      });
       const keys = input.keys;
       const keyForward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
       const keySide = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
