@@ -127,17 +127,36 @@ export async function createRapierVehiclePhysics(
         const forwardZ = 1 - 2 * (rotation.x * rotation.x + rotation.y * rotation.y);
         const rightX = forwardZ;
         const rightZ = -forwardX;
+        const mass = Math.max(1, activeBody.mass());
+        const initialVelocity = activeBody.linvel();
+        const initialForwardSpeed = initialVelocity.x * forwardX + initialVelocity.z * forwardZ;
+        const braking = input.throttle !== 0 && Math.sign(input.throttle) !== Math.sign(initialForwardSpeed || input.throttle);
+        const drag = braking
+          ? Math.exp(-3.8 * dt)
+          : input.throttle === 0
+            ? Math.exp(-1.15 * dt)
+            : Math.exp(-0.12 * dt);
+        activeBody.setLinvel({
+          x: initialVelocity.x * drag,
+          y: initialVelocity.y,
+          z: initialVelocity.z * drag,
+        }, true);
+
         const velocity = activeBody.linvel();
         const forwardSpeed = velocity.x * forwardX + velocity.z * forwardZ;
         const lateralSpeed = velocity.x * rightX + velocity.z * rightZ;
-        const mass = Math.max(1, activeBody.mass());
 
-        // Apply engine force as an impulse, preserving momentum between frames.
-        activeBody.applyImpulse({
-          x: forwardX * input.throttle * 23 * mass * dt,
-          y: 0,
-          z: forwardZ * input.throttle * 23 * mass * dt,
-        }, true);
+        // Limit forward and reverse speed while retaining impulse-based
+        // acceleration and momentum.
+        const atForwardLimit = forwardSpeed >= 27.5 && input.throttle > 0;
+        const atReverseLimit = forwardSpeed <= -8 && input.throttle < 0;
+        if (!atForwardLimit && !atReverseLimit) {
+          activeBody.applyImpulse({
+            x: forwardX * input.throttle * 23 * mass * dt,
+            y: 0,
+            z: forwardZ * input.throttle * 23 * mass * dt,
+          }, true);
+        }
 
         // Tire grip removes sideways velocity without abruptly resetting the
         // complete velocity vector, giving the car a controllable arcade feel.
@@ -151,15 +170,6 @@ export async function createRapierVehiclePhysics(
         const speedFactor = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 3.5, 0, 1);
         const steeringRate = input.steering * speedFactor * Math.sign(forwardSpeed || 1) * 1.35;
         activeBody.setAngvel({ x: 0, y: steeringRate, z: 0 }, true);
-
-        // Stronger rolling resistance when the throttle is released; reverse is
-        // handled by applying negative engine impulse through the same input.
-        const drag = input.throttle === 0 ? Math.exp(-1.15 * dt) : Math.exp(-0.12 * dt);
-        activeBody.setLinvel({
-          x: velocity.x * drag,
-          y: velocity.y,
-          z: velocity.z * drag,
-        }, true);
       }
 
       accumulator = Math.min(accumulator + dt, fixedStep * maxSubsteps);
