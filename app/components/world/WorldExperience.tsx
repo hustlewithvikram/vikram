@@ -616,10 +616,9 @@ export default function WorldExperience() {
         aria-label="Hold to sprint"
         className="fixed bottom-[4.5rem] right-8 z-20 flex h-[68px] w-[68px] touch-none items-center justify-center rounded-full border border-white/40 bg-black/35 text-white shadow-[0_8px_28px_rgba(0,0,0,0.3)] backdrop-blur-md transition-transform active:scale-95 md:hidden"
         style={{ backgroundColor: sprinting ? "rgba(255,190,120,0.72)" : "rgba(0,0,0,0.35)" }}
-        onPointerDown={(event) => { event.preventDefault(); inputRef.current.sprinting = true; setSprinting(true); }}
+        onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); inputRef.current.sprinting = true; setSprinting(true); }}
         onPointerUp={() => { inputRef.current.sprinting = false; setSprinting(false); }}
         onPointerCancel={() => { inputRef.current.sprinting = false; setSprinting(false); }}
-        onPointerLeave={() => { inputRef.current.sprinting = false; setSprinting(false); }}
       >
         <svg viewBox="0 0 24 24" className="h-8 w-8 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M13 2 4.5 13h6l-.5 9L19.5 10h-6z" />
