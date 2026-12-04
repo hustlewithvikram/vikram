@@ -926,6 +926,47 @@ export default function WorldExperience() {
     }
     scene.add(bollardBodies, bollardCaps, hydrantBodies, hydrantCaps, hydrantOutlets, cabinetBodies, cabinetDoors, roadSignPosts, roadSignBoards);
 
+    // A landscaped centre median breaks up the long avenue while leaving junctions open.
+    const medianCurbMat = new THREE.MeshStandardMaterial({ color: 0x8a887c, roughness: 0.96 });
+    const medianSoilMat = new THREE.MeshStandardMaterial({ color: 0x4e5b3e, roughness: 1 });
+    const medianPlantMat = new THREE.MeshStandardMaterial({ color: 0x477044, roughness: 0.98 });
+    const medianCurb = new THREE.InstancedMesh(new THREE.BoxGeometry(28, 0.22, 1.45), medianCurbMat, 12);
+    const medianSoil = new THREE.InstancedMesh(new THREE.BoxGeometry(27.7, 0.08, 1.18), medianSoilMat, 12);
+    const medianPlants = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.42, 1), medianPlantMat, 96);
+    let medianPlantCount = 0;
+    for (let segment = 0; segment < 12; segment++) {
+      const x = -242 + segment * 44;
+      crossDummy.position.set(x, 0.11, 0);
+      crossDummy.rotation.set(0, 0, 0);
+      crossDummy.scale.set(1, 1, 1);
+      crossDummy.updateMatrix();
+      medianCurb.setMatrixAt(segment, crossDummy.matrix);
+      crossDummy.position.y = 0.24;
+      crossDummy.scale.set(1, 1, 1);
+      crossDummy.updateMatrix();
+      medianSoil.setMatrixAt(segment, crossDummy.matrix);
+      for (let plantIndex = 0; plantIndex < 8; plantIndex++) {
+        const px = x - 11.5 + plantIndex * 3.25;
+        const pz = plantIndex % 2 === 0 ? -0.18 : 0.18;
+        const scale = 0.62 + (plantIndex % 3) * 0.12;
+        crossDummy.position.set(px, 0.34 * scale, pz);
+        crossDummy.scale.set(scale * 1.1, scale * 0.85, scale);
+        crossDummy.rotation.set(0, plantIndex * 0.7, 0);
+        crossDummy.updateMatrix();
+        medianPlants.setMatrixAt(medianPlantCount++, crossDummy.matrix);
+      }
+    }
+    medianCurb.count = 12;
+    medianSoil.count = 12;
+    medianPlants.count = medianPlantCount;
+    for (const mesh of [medianCurb, medianSoil, medianPlants]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(medianCurb, medianSoil, medianPlants);
+
     // Zebra crossings and stop bars give major intersections readable pedestrian priority.
     const crosswalkMat = new THREE.MeshStandardMaterial({ color: 0xd8d8ce, roughness: 0.88 });
     const stopLineMat = new THREE.MeshStandardMaterial({ color: 0xc9c9bd, roughness: 0.9 });
