@@ -180,41 +180,72 @@ function createAvatar(scene: THREE.Scene) {
   const pants = new THREE.MeshStandardMaterial({ color: 0x263447, roughness: 0.95 });
   const shoes = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.9 });
   const hair = new THREE.MeshStandardMaterial({ color: 0x211a18, roughness: 0.95 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0x557b91, roughness: 0.8 });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.62, 4, 10), shirt);
   torso.position.y = 1.25;
   root.add(torso);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.045, 6, 16), accent);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.set(0, 1.57, 0.015);
+  root.add(collar);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.09, 0.34), shoes);
+  belt.position.y = 0.91;
+  root.add(belt);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 18, 14), skin);
   head.position.y = 1.98;
   root.add(head);
   const hairstyle = new THREE.Mesh(new THREE.SphereGeometry(0.255, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
   hairstyle.position.y = 2.08;
   root.add(hairstyle);
+
   const armPivots: THREE.Group[] = [];
+  const forearmPivots: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
     arm.position.set(side * 0.39, 1.48, 0);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.42, 3, 8), shirt);
-    upper.position.y = -0.26;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 3, 8), shirt);
+    upper.position.y = -0.22;
     arm.add(upper);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), skin);
-    hand.position.y = -0.58;
-    arm.add(hand);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.46;
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.29, 3, 8), shirt);
+    forearm.position.y = -0.19;
+    elbow.add(forearm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), skin);
+    hand.position.y = -0.42;
+    elbow.add(hand);
+    arm.add(elbow);
     root.add(arm);
     armPivots.push(arm);
+    forearmPivots.push(elbow);
   }
+
   const legPivots: THREE.Group[] = [];
+  const kneePivots: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const leg = new THREE.Group();
     leg.position.set(side * 0.17, 0.83, 0);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.48, 3, 8), pants);
-    thigh.position.y = -0.27;
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.37, 3, 8), pants);
+    thigh.position.y = -0.21;
     leg.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -0.43;
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 3, 8), pants);
+    calf.position.y = -0.19;
+    knee.add(calf);
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.38), shoes);
-    shoe.position.set(0, -0.61, -0.09);
-    leg.add(shoe);
+    shoe.position.set(0, -0.42, -0.09);
+    knee.add(shoe);
+    leg.add(knee);
     root.add(leg);
     legPivots.push(leg);
+    kneePivots.push(knee);
   }
+
+  // A compact daypack gives the silhouette more depth from the follow camera.
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.2), accent);
+  pack.position.set(0, 1.34, -0.31);
+  root.add(pack);
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
       obj.castShadow = true;
@@ -222,9 +253,8 @@ function createAvatar(scene: THREE.Scene) {
     }
   });
   scene.add(root);
-  return { root, torso, head, armPivots, legPivots };
+  return { root, torso, head, armPivots, forearmPivots, legPivots, kneePivots };
 }
-
 export default function WorldExperience() {
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
@@ -659,10 +689,16 @@ export default function WorldExperience() {
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
 
-      avatar.legPivots[0].rotation.x = moving ? Math.sin(walkPhase) * 0.65 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
-      avatar.legPivots[1].rotation.x = moving ? Math.sin(walkPhase + Math.PI) * 0.65 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
-      avatar.armPivots[0].rotation.x = moving ? Math.sin(walkPhase + Math.PI) * 0.42 : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
-      avatar.armPivots[1].rotation.x = moving ? Math.sin(walkPhase) * (input.sprinting ? 0.58 : 0.42) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
+      const stride = moving ? Math.sin(walkPhase) : 0;
+      const oppositeStride = moving ? Math.sin(walkPhase + Math.PI) : 0;
+      avatar.legPivots[0].rotation.x = moving ? stride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
+      avatar.legPivots[1].rotation.x = moving ? oppositeStride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
+      avatar.kneePivots[0].rotation.x = moving ? Math.max(0, -stride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[0].rotation.x, 0, 8, delta);
+      avatar.kneePivots[1].rotation.x = moving ? Math.max(0, -oppositeStride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[1].rotation.x, 0, 8, delta);
+      avatar.armPivots[0].rotation.x = moving ? oppositeStride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
+      avatar.armPivots[1].rotation.x = moving ? stride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
+      avatar.forearmPivots[0].rotation.x = moving ? -0.18 - Math.max(0, stride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[0].rotation.x, 0, 8, delta);
+      avatar.forearmPivots[1].rotation.x = moving ? -0.18 - Math.max(0, oppositeStride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[1].rotation.x, 0, 8, delta);
       avatar.torso.rotation.x = moving ? (input.sprinting ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
       avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
       avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
