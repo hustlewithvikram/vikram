@@ -640,6 +640,87 @@ export default function WorldExperience() {
       windTrees.push(createTree(scene, -88 + Math.cos(angle) * radius, 88 + Math.sin(angle) * radius, 0.82 + (i % 3) * 0.12, trunkMat, leafMat));
     }
 
+    // Layered planting makes the parks and waterfront feel less procedural and flat.
+    const shrubMat = new THREE.MeshStandardMaterial({ color: 0x365d3c, roughness: 0.98 });
+    const shrubLightMat = new THREE.MeshStandardMaterial({ color: 0x587b48, roughness: 0.98 });
+    const flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x456b3e, roughness: 1 });
+    const flowerGoldMat = new THREE.MeshStandardMaterial({ color: 0xe1b45d, roughness: 0.8 });
+    const flowerPinkMat = new THREE.MeshStandardMaterial({ color: 0xc97878, roughness: 0.84 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x77776e, roughness: 1 });
+    const shrubInstances = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.62, 1), shrubMat, 96);
+    const shrubAccentInstances = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.38, 1), shrubLightMat, 96);
+    const flowerStemInstances = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.026, 0.42, 5), flowerStemMat, 120);
+    const flowerGoldInstances = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 7, 6), flowerGoldMat, 120);
+    const flowerPinkInstances = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 7, 6), flowerPinkMat, 120);
+    const rockInstances = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.58, 0), stoneMat, 48);
+    const plantDummy = new THREE.Object3D();
+    let shrubCount = 0, flowerCount = 0, rockCount = 0;
+    const plant = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0) => {
+      plantDummy.position.set(x, y, z);
+      plantDummy.rotation.set(0, yaw, 0);
+      plantDummy.scale.set(sx, sy, sz);
+      plantDummy.updateMatrix();
+      mesh.setMatrixAt(index, plantDummy.matrix);
+    };
+    // Dense shrub clusters sit along park edges, away from paths and water.
+    for (let i = 0; i < 24; i++) {
+      const angle = i * Math.PI * 2 / 24;
+      const radius = 17.2 + (i % 4) * 0.55;
+      const x = 22 + Math.cos(angle) * radius;
+      const z = -22 + Math.sin(angle) * radius;
+      const scale = 0.72 + (i % 5) * 0.11;
+      plant(shrubInstances, shrubCount, x, 0.42 * scale, z, scale, scale, scale, angle);
+      plant(shrubAccentInstances, shrubCount, x + Math.cos(angle) * 0.22, 0.72 * scale, z + Math.sin(angle) * 0.22, scale * 0.55, scale * 0.52, scale * 0.55, -angle);
+      shrubCount++;
+    }
+    for (let i = 0; i < 20; i++) {
+      const angle = i * Math.PI * 2 / 20;
+      const radius = 18.1 + (i % 3) * 0.6;
+      const x = -88 + Math.cos(angle) * radius;
+      const z = 88 + Math.sin(angle) * radius;
+      const scale = 0.7 + (i % 4) * 0.12;
+      plant(shrubInstances, shrubCount, x, 0.42 * scale, z, scale, scale, scale, angle);
+      plant(shrubAccentInstances, shrubCount, x - Math.cos(angle) * 0.18, 0.68 * scale, z - Math.sin(angle) * 0.18, scale * 0.5, scale * 0.48, scale * 0.5, angle);
+      shrubCount++;
+    }
+    // Flower beds form small planted pockets beside paths rather than covering the lawns.
+    const flowerBeds: [number, number, number][] = [
+      [8, -22, 18], [36, -22, 18], [22, -7, 12], [22, -37, 12],
+      [-103, 70, 16], [-73, 70, 16], [-103, 106, 16], [-73, 106, 16],
+    ];
+    for (const [cx, cz, count] of flowerBeds) {
+      for (let i = 0; i < count; i++) {
+        if (flowerCount >= 120) break;
+        const angle = i * 2.399;
+        const radius = 0.45 + (i % 4) * 0.22;
+        const x = cx + Math.cos(angle) * radius;
+        const z = cz + Math.sin(angle) * radius;
+        plant(flowerStemInstances, flowerCount, x, 0.21, z, 1, 1, 1);
+        plant(i % 3 === 0 ? flowerPinkInstances : flowerGoldInstances, flowerCount, x, 0.45, z, 1, 1, 1);
+        flowerCount++;
+      }
+    }
+    // Low stones and reeds soften the lake edge; keep the centre of the water clear.
+    for (let i = 0; i < 18; i++) {
+      const angle = i * Math.PI * 2 / 18;
+      const radius = 12.9 + (i % 3) * 0.45;
+      const scale = 0.55 + (i % 4) * 0.18;
+      plant(rockInstances, rockCount++, -91 + Math.cos(angle) * radius, 0.28 * scale, 86 + Math.sin(angle) * radius, scale, scale * 0.55, scale * 0.72, angle);
+    }
+    shrubInstances.count = shrubCount;
+    shrubAccentInstances.count = shrubCount;
+    flowerStemInstances.count = flowerCount;
+    flowerGoldInstances.count = flowerCount;
+    flowerPinkInstances.count = flowerCount;
+    rockInstances.count = rockCount;
+    for (const mesh of [shrubInstances, shrubAccentInstances, flowerStemInstances, flowerGoldInstances, flowerPinkInstances, rockInstances]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(shrubInstances, shrubAccentInstances, flowerStemInstances, flowerGoldInstances, flowerPinkInstances, rockInstances);
+
     // Street furniture and warm pools of light.
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x30363b, metalness: 0.7, roughness: 0.35 });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xffdba5, emissive: 0xffad5b, emissiveIntensity: 1.8 });
