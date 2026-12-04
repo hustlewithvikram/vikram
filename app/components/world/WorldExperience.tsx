@@ -971,7 +971,7 @@ export default function WorldExperience() {
               {settingsTab === "world" && <div className="space-y-4">
                 <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Day and night cycle</p><p className="mt-1 text-xs text-white/45">Duration of one full sunrise-to-night cycle.</p></div><span className="text-xs tabular-nums text-white/70">{dayCycleMinutes} min</span></div><input aria-label="Day and night cycle duration" type="range" min="2" max="20" value={dayCycleMinutes} onChange={e=>setDayCycleMinutes(Number(e.target.value))} className="mt-5 w-full accent-white" /></div>
                 <label className="flex min-w-0 items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Ambient atmosphere</span><span className="mt-1 block text-xs text-white/45">Toggle drifting clouds and floating particles.</span></span><input type="checkbox" checked={ambientEffects} onChange={e=>setAmbientEffects(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
-              </div>}}
+              </div>}
             </div>
           </section>
         </div>
