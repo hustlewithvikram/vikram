@@ -231,13 +231,16 @@ export default function WorldExperience() {
       if (key === "enter") { isManual = true; manualRef.current = true; setIntro(false); }
     };
     const onKeyUp = (event: KeyboardEvent) => { keys.current[event.key.toLowerCase()] = false; };
+    const onWindowBlur = () => { keys.current = {}; mobileDirectionRef.current = ""; };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onWindowBlur);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
       scene.traverse((obj) => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const materials = Array.isArray(obj.material) ? obj.material : [obj.material]; materials.forEach((material) => material.dispose()); } });
       renderer.dispose();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
@@ -271,9 +274,9 @@ export default function WorldExperience() {
       </div>
       <div className="absolute bottom-4 right-4 z-20 grid grid-cols-3 gap-1.5 sm:hidden">
         <span />
-        {["up"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
+        {["up"].map((d) => <button key={d} aria-label="Move forward" onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 touch-none select-none rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">↑</button>)}
         <span />
-        {["left", "down", "right"].map((d) => <button key={d} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">{d === "left" ? "←" : d === "down" ? "↓" : "→"}</button>)}
+        {["left", "down", "right"].map((d) => <button key={d} aria-label={d === "left" ? "Move left" : d === "down" ? "Move backward" : "Move right"} onPointerDown={() => { mobileDirectionRef.current = d; }} onPointerUp={() => { mobileDirectionRef.current = ""; }} onPointerLeave={() => { mobileDirectionRef.current = ""; }} onPointerCancel={() => { mobileDirectionRef.current = ""; }} className="h-11 w-11 touch-none select-none rounded-xl border border-white/25 bg-black/35 text-lg backdrop-blur-xl">{d === "left" ? "←" : d === "down" ? "↓" : "→"}</button>)}
       </div>
       {intro && <div className="absolute inset-0 z-30 grid place-items-center bg-[#111820]/55 p-5 backdrop-blur-[3px]">
         <div className="w-full max-w-lg rounded-[2rem] border border-white/20 bg-[#17212c]/90 p-6 shadow-2xl backdrop-blur-2xl sm:p-9">
