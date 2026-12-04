@@ -805,7 +805,9 @@ export default function WorldExperience() {
         let blocked = false;
         for (const collider of buildingColliders) if (collider.intersectsBox(candidate)) { blocked = true; break; }
         if (!blocked) for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(candidate)) { blocked = true; break; }
-        if (!blocked) for (const [other, bounds] of carBounds) if (other !== activeVehicle && bounds.intersectsBox(candidate)) { blocked = true; break; }
+        if (!blocked) carBounds.forEach((bounds, other) => {
+          if (other !== activeVehicle && bounds.intersectsBox(candidate)) blocked = true;
+        });
         if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
         else state.speed = 0;
         avatar.root.position.copy(activeVehicle.position);
@@ -819,7 +821,11 @@ export default function WorldExperience() {
           playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
           const blockX = Math.round(x / 44);
           const blockZ = Math.round(z / 44);
-          for (const bounds of carBounds.values()) if (bounds.intersectsBox(playerBounds)) return true;
+          let hitsVehicle = false;
+          carBounds.forEach((bounds) => {
+            if (bounds.intersectsBox(playerBounds)) hitsVehicle = true;
+          });
+          if (hitsVehicle) return true;
           for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(playerBounds)) return true;
           for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
             for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
