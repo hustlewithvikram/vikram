@@ -659,7 +659,6 @@ export default function WorldExperience() {
         }
       }
       moteAttribute.needsUpdate = true;
-      motes.visible=input.ambientEffects;clouds.forEach(cloud=>{cloud.visible=input.ambientEffects;});
       motes.position.set(avatar.root.position.x, 0, avatar.root.position.z);
       // Gentle wind keeps foliage alive without adding extra lights or draw calls.
       windTrees.forEach((tree, index) => {
@@ -676,6 +675,8 @@ export default function WorldExperience() {
       water.position.y = -0.12 + Math.sin(elapsed * 0.7) * 0.025;
       waterMaterial.roughness = 0.25 + (Math.sin(elapsed * 0.45) + 1) * 0.035;
       const input = inputRef.current;
+      motes.visible = input.ambientEffects;
+      clouds.forEach((cloud) => { cloud.visible = input.ambientEffects; });
       const keys = input.keys;
       const keyForward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
       const keySide = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
