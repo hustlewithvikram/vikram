@@ -23,6 +23,47 @@ function addBox(
   return mesh;
 }
 
+function createFacadeTextures(seed: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return {};
+  let state = seed >>> 0;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const base = 116 + Math.floor(random() * 90);
+  ctx.fillStyle = `rgb(${base}, ${base}, ${base})`;
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1800; i++) {
+    const shade = random() > 0.5 ? 255 : 24;
+    const alpha = 0.025 + random() * 0.075;
+    ctx.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${alpha})`;
+    const w = 1 + random() * 4;
+    const h = 1 + random() * 5;
+    ctx.fillRect(random() * 256, random() * 256, w, h);
+  }
+  // Subtle vertical plaster/concrete variation, visible up close without looking noisy.
+  for (let i = 0; i < 22; i++) {
+    const x = random() * 256;
+    const width = 1 + random() * 3;
+    ctx.fillStyle = `rgba(20, 24, 28, ${0.018 + random() * 0.035})`;
+    ctx.fillRect(x, 0, width, 256);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(1.8, 2.8);
+  map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(canvas);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  bump.repeat.copy(map.repeat);
+  bump.anisotropy = 8;
+  return { map, bumpMap: bump, bumpScale: 0.045 };
+}
+
 function createBuilding(
   scene: THREE.Scene,
   x: number,
@@ -381,21 +422,28 @@ export default function WorldExperience() {
     dashZInstances.instanceMatrix.needsUpdate = true;
     scene.add(dashXInstances, dashZInstances);
 
-    const buildingMaterials = [
-      new THREE.MeshStandardMaterial({ color: 0xc7b39a, roughness: 0.78, metalness: 0.035 }),
-      new THREE.MeshStandardMaterial({ color: 0x929da3, roughness: 0.66, metalness: 0.12 }),
-      new THREE.MeshStandardMaterial({ color: 0xe0c4a2, roughness: 0.84 }),
-      new THREE.MeshStandardMaterial({ color: 0x777f86, roughness: 0.72, metalness: 0.08 }),
-      new THREE.MeshStandardMaterial({ color: 0xb58f7b, roughness: 0.82 }),
-      new THREE.MeshStandardMaterial({ color: 0xd1d0c4, roughness: 0.76 }),
-      new THREE.MeshStandardMaterial({ color: 0x71868a, roughness: 0.58, metalness: 0.2 }),
+    const buildingPalette = [
+      { color: 0xc7b39a, roughness: 0.82, metalness: 0.025 },
+      { color: 0x929da3, roughness: 0.7, metalness: 0.1 },
+      { color: 0xe0c4a2, roughness: 0.86, metalness: 0.015 },
+      { color: 0x777f86, roughness: 0.76, metalness: 0.065 },
+      { color: 0xb58f7b, roughness: 0.84, metalness: 0.02 },
+      { color: 0xd1d0c4, roughness: 0.8, metalness: 0.025 },
+      { color: 0x71868a, roughness: 0.62, metalness: 0.16 },
     ];
-    const windows = new THREE.MeshStandardMaterial({
-      color: 0xffd8a4,
-      emissive: 0xb56d36,
-      emissiveIntensity: 0.22,
-      roughness: 0.3,
-      metalness: 0.12,
+    const buildingMaterials = buildingPalette.map((finish, index) => new THREE.MeshStandardMaterial({
+      ...finish,
+      ...createFacadeTextures(index * 7919 + 31),
+    }));
+    const windows = new THREE.MeshPhysicalMaterial({
+      color: 0x9bb7c5,
+      emissive: 0x6f492c,
+      emissiveIntensity: 0.12,
+      roughness: 0.16,
+      metalness: 0.28,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.35,
     });
     const windowInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 1.05, 0.07), windows, 70000);
     windowInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -1161,12 +1209,12 @@ export default function WorldExperience() {
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
-    const ratio = graphicsQuality === "performance" ? (isMobile ? 0.9 : 1.1) : graphicsQuality === "high" ? (isMobile ? 1.35 : 1.85) : (isMobile ? 1.1 : 1.5);
+    const ratio = graphicsQuality === "performance" ? (isMobile ? 1.0 : 1.2) : graphicsQuality === "high" ? (isMobile ? 1.65 : 2.25) : (isMobile ? 1.35 : 1.75);
     pixelRatioCapRef.current=ratio;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
-    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 1536 : 3072) : graphicsQuality === "performance" ? 768 : (isMobile ? 1024 : 2048);
+    const shadowResolution = graphicsQuality === "high" ? (isMobile ? 2048 : 4096) : graphicsQuality === "performance" ? 1024 : (isMobile ? 1536 : 2048);
     sun.shadow.mapSize.set(shadowResolution, shadowResolution);
     sun.shadow.needsUpdate = true;
   }, [graphicsQuality, shadowsEnabled]);
