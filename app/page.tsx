@@ -1,23 +1,19 @@
 "use client";
 
-import Hero from "./components/sections/Hero";
-import About from "./components/sections/About";
-import Projects from "./components/sections/Projects";
-import Skills from "./components/sections/Skills";
-import Timeline from "./components/sections/Timeline";
-import Footer from "@/app/components/sections/Footer";
-import FloatNavBar from "./components/ui/FloatNavBar";
+import dynamic from "next/dynamic";
+
+const WorldExperience = dynamic(() => import("./components/world/WorldExperience"), {
+  ssr: false,
+  loading: () => (
+    <main className="grid min-h-screen place-items-center bg-[#171d25] text-white">
+      <div className="text-center">
+        <p className="text-xs font-semibold tracking-[0.24em] text-orange-300">VIKRAM'S WORLD</p>
+        <p className="mt-3 text-sm text-white/65">Preparing the city...</p>
+      </div>
+    </main>
+  ),
+});
 
 export default function Home() {
-  return (
-    <main className="min-h-screen overflow-x-clip bg-white text-zinc-950 transition-colors duration-500 dark:bg-[#0b0b0d] dark:text-white">
-      <FloatNavBar />
-      <Hero />
-      <About />
-      <Timeline />
-      <Projects />
-      <Skills />
-      <Footer />
-    </main>
-  );
+  return <WorldExperience />;
 }
