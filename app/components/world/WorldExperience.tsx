@@ -457,7 +457,7 @@ export default function WorldExperience() {
       envMapIntensity: 1.35,
     });
     const windowFrames = new THREE.MeshStandardMaterial({ color: 0x303b42, metalness: 0.72, roughness: 0.34 });
-    const windowFrameInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1.22, 0.1), windows, 70000);
+    const windowFrameInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1.22, 0.1), windowsFrames, 70000);
     windowFrameInstances.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const windowFrameIndex = { value: 0 };
     const windowInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.72, 1.05, 0.07), windows, 70000);
