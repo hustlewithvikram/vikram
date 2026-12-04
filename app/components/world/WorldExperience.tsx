@@ -199,6 +199,7 @@ export default function WorldExperience() {
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
+  const pixelRatioCapRef=useRef(1.1);
   const inputRef = useRef({
     keys: {} as Record<string, boolean>,
     joystickX: 0,
@@ -478,7 +479,7 @@ export default function WorldExperience() {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 700 ? 1.1 : 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current));
     };
     const observer = new ResizeObserver(resize);
     observer.observe(mount);
@@ -744,7 +745,7 @@ export default function WorldExperience() {
       lookTarget.set(avatar.root.position.x, avatar.root.position.y + 1.5, avatar.root.position.z);
       camera.lookAt(lookTarget);
 
-      // One complete cycle takes four minutes: warm sunrise, daylight, sunset and night.
+      // The configured cycle duration controls sunrise, daylight, sunset and night.
       const cycle = (clock.elapsedTime / (input.dayCycleMinutes * 60)) * Math.PI * 2 + 0.85;
       const sunHeight = Math.sin(cycle);
       const daylight = THREE.MathUtils.clamp((sunHeight + 0.12) / 0.72, 0.035, 1);
@@ -834,6 +835,7 @@ export default function WorldExperience() {
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
     const ratio = graphicsQuality === "performance" ? 0.85 : graphicsQuality === "high" ? 1.5 : 1.1;
+    pixelRatioCapRef.current=ratio;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.shadowMap.enabled = shadowsEnabled;
     sun.castShadow = shadowsEnabled;
