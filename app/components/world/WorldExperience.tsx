@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
 import { createRapierVehiclePhysics, type RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
@@ -183,6 +182,8 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
   cabin.position.set(0, 1.34, -0.28); cabin.castShadow = true; group.add(cabin);
   const roof = new THREE.Mesh(new RoundedBoxGeometry(1.55, 0.12, 1.7, 4, 0.07), paint);
   roof.position.set(0, 1.79, -0.34); group.add(roof);
+  const wheels: THREE.Group[] = [];
+  const frontWheels: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const sill = new THREE.Mesh(new RoundedBoxGeometry(0.12, 0.16, 2.9, 2, 0.05));
     sill.material = trim; sill.position.set(side * 1.02, 0.55, -0.05); group.add(sill);
@@ -193,6 +194,8 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.255, 20), alloy);
       rim.rotation.z = Math.PI / 2; wheel.add(rim);
       wheel.position.set(side * 1.06, 0.43, end * 1.34); group.add(wheel);
+      wheels.push(wheel);
+      if (end === 1) frontWheels.push(wheel);
     }
   }
   const headlight = new THREE.MeshStandardMaterial({ color: 0xfff1d4, emissive: 0xffd28a, emissiveIntensity: 2.2 });
@@ -205,6 +208,8 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
   }
   const bumper = new THREE.Mesh(new RoundedBoxGeometry(1.9, 0.18, 0.18, 3, 0.06), trim);
   bumper.position.set(0, 0.48, 2.18); group.add(bumper);
+  group.userData.wheels = wheels;
+  group.userData.frontWheels = frontWheels;
   group.position.set(x, 0, z); group.rotation.y = rotation; scene.add(group);
   return group;
 }
@@ -576,12 +581,6 @@ export default function WorldExperience() {
       if (bucket) bucket.push(collider);
       else staticObstacleBuckets.set(key, [collider]);
     }
-    // Keep the proven character resolver active. The Rapier character
-    // controller is temporarily disabled until its capsule/ground setup is
-    // validated against the generated city geometry.
-    let rapierPhysics: RapierCharacterPhysics | null = null;
-    let physicsDisposed = false;
-
     const parkedVehicleIds = new Map<THREE.Group, string>();
     parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
     let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
@@ -1011,38 +1010,22 @@ export default function WorldExperience() {
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
-        if (rapierPhysics) {
-          // Rapier handles static building/tree contacts and wall sliding.
-          // Moving vehicles remain in the existing vehicle collision layer.
-          const resolved = rapierPhysics.move(
-            avatar.root.position.x,
-            avatar.root.position.z,
-            move.x * speed * delta,
-            move.z * speed * delta,
-          );
-          playerBounds.min.set(resolved.x - 0.42, 0.05, resolved.y - 0.42);
-          playerBounds.max.set(resolved.x + 0.42, 2.15, resolved.y + 0.42);
-          let blockedByCar = false;
-          carBounds.forEach((bounds, car) => {
-            if (!bounds.intersectsBox(playerBounds)) return;
-            const dx = resolved.x - car.position.x;
-            const dz = resolved.y - car.position.z;
-            const cosine = Math.cos(car.rotation.y);
-            const sine = Math.sin(car.rotation.y);
-            const localX = dx * cosine - dz * sine;
-            const localZ = dx * sine + dz * cosine;
-            if (Math.abs(localX) < carHalfWidth + 0.46 && Math.abs(localZ) < carHalfLength + 0.46) blockedByCar = true;
-          });
-          if (!blockedByCar) avatar.root.position.set(resolved.x, 0, resolved.y);
-        } else {
-          // Preserve the previous resolver until Rapier's WebAssembly module is ready.
-          if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
-          if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
-        }
+        // Keep the proven axis-separated resolver for on-foot movement.
+        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
+        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
         const facing = Math.atan2(move.x, move.z);
         avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
+      // Animate wheel rotation from actual vehicle speed; front wheels also steer.
+      [...parkedCars, ...traffic].forEach((car) => {
+        const speed = vehicleState.get(car)?.speed ?? 0;
+        const wheels = car.userData.wheels as THREE.Group[] | undefined;
+        const frontWheels = car.userData.frontWheels as THREE.Group[] | undefined;
+        wheels?.forEach((wheel) => { wheel.rotation.x -= (speed * delta) / 0.39; });
+        const steeringAngle = car === activeVehicle ? sideInput * 0.34 : 0;
+        frontWheels?.forEach((wheel) => { wheel.rotation.y = steeringAngle; });
+      });
       if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
 
       const stride = moving ? Math.sin(walkPhase) : 0;
@@ -1121,9 +1104,6 @@ export default function WorldExperience() {
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      physicsDisposed = true;
-      rapierPhysics?.dispose();
-      rapierPhysics = null;
       vehiclePhysicsDisposed = true;
       rapierVehiclePhysics?.dispose();
       rapierVehiclePhysics = null;
