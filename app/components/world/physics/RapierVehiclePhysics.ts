@@ -173,15 +173,21 @@ export async function createRapierVehiclePhysics(
 
         // Tire grip removes sideways velocity without abruptly resetting the
         // complete velocity vector, giving the car a controllable arcade feel.
-        const grip = Math.min(1, 8.5 * dt);
+        // Strong grip at low speed keeps parking predictable; slightly less
+        // grip at highway speed avoids an unnaturally locked lateral response.
+        const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 27.5, 0, 1);
+        const gripRate = THREE.MathUtils.lerp(8.5, 5.2, speedRatio);
+        const grip = Math.min(1, gripRate * dt);
         activeBody.applyImpulse({
           x: -rightX * lateralSpeed * mass * grip,
           y: 0,
           z: -rightZ * lateralSpeed * mass * grip,
         }, true);
 
-        const speedFactor = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 3.5, 0, 1);
-        const steeringRate = input.steering * speedFactor * Math.sign(forwardSpeed || 1) * 1.35;
+        // Quick steering at parking speeds, progressively calmer at speed.
+        const speedFactor = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 2.2, 0, 1);
+        const maxSteeringRate = THREE.MathUtils.lerp(1.55, 0.78, speedRatio);
+        const steeringRate = input.steering * speedFactor * Math.sign(forwardSpeed || 1) * maxSteeringRate;
         activeBody.setAngvel({ x: 0, y: steeringRate, z: 0 }, true);
       }
 
