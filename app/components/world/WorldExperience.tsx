@@ -527,7 +527,6 @@ export default function WorldExperience() {
     const move = new THREE.Vector3();
     const nextPosition = new THREE.Vector3();
     const playerBounds = new THREE.Box3();
-    const colliderCenter = new THREE.Vector3();
 
     const resize = () => {
       const width = mount.clientWidth;
