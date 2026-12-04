@@ -207,7 +207,8 @@ export default function WorldExperience() {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xd99a79);
-    scene.fog = new THREE.Fog(0xd99a79, 90, 290);
+    const fog = new THREE.Fog(0xd99a79, 90, 290);
+    scene.fog = fog;
     const camera = new THREE.PerspectiveCamera(65, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -602,9 +603,9 @@ export default function WorldExperience() {
       const sunsetBlend = 1 - THREE.MathUtils.clamp(Math.abs(sunHeight - 0.06) / 0.34, 0, 1);
       skyColor.copy(nightColor).lerp(dayColor, daylight).lerp(sunsetColor, sunsetBlend * 0.58);
       scene.background = skyColor;
-      scene.fog.color.copy(skyColor);
-      scene.fog.near = 65 + daylight * 25;
-      scene.fog.far = 205 + daylight * 85;
+      fog.color.copy(skyColor);
+      fog.near = 65 + daylight * 25;
+      fog.far = 205 + daylight * 85;
       sun.position.set(Math.cos(cycle) * 145, sunHeight * 125 + 8, 55);
       sun.intensity = 0.18 + daylight * 3.25;
       sun.color.setRGB(
