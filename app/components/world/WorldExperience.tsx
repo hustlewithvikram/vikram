@@ -681,6 +681,99 @@ export default function WorldExperience() {
     }
     scene.add(poleInstances, armInstances, lampInstances);
 
+    // Low-cost roadside assets: all repeated pieces are instanced to preserve frame rate.
+    const streetMetal = new THREE.MeshStandardMaterial({ color: 0x343d40, metalness: 0.62, roughness: 0.48 });
+    const benchWood = new THREE.MeshStandardMaterial({ color: 0x806044, roughness: 0.82 });
+    const binMat = new THREE.MeshStandardMaterial({ color: 0x526b68, metalness: 0.38, roughness: 0.72 });
+    const shelterGlass = new THREE.MeshPhysicalMaterial({ color: 0x9bb8bd, roughness: 0.22, metalness: 0.08, transparent: true, opacity: 0.34, side: THREE.DoubleSide });
+    const signMat = new THREE.MeshStandardMaterial({ color: 0xe4e0d1, roughness: 0.72 });
+    const signalRed = new THREE.MeshStandardMaterial({ color: 0x641f20, emissive: 0xff2424, emissiveIntensity: 0.65 });
+    const signalAmber = new THREE.MeshStandardMaterial({ color: 0x6b4b19, emissive: 0xffa51e, emissiveIntensity: 0.55 });
+    const signalGreen = new THREE.MeshStandardMaterial({ color: 0x174d31, emissive: 0x25df75, emissiveIntensity: 0.65 });
+    const benchLegs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.48, 0.09), streetMetal, 48);
+    const benchSeats = new THREE.InstancedMesh(new THREE.BoxGeometry(1.65, 0.12, 0.48), benchWood, 24);
+    const benchBacks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.65, 0.52, 0.1), benchWood, 24);
+    const binBodies = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.29, 0.78, 10), binMat, 24);
+    const binLids = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.27, 0.08, 10), streetMetal, 24);
+    const shelterPosts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 2.35, 0.1), streetMetal, 24);
+    const shelterRoofs = new THREE.InstancedMesh(new THREE.BoxGeometry(3.5, 0.14, 1.55), streetMetal, 6);
+    const shelterPanels = new THREE.InstancedMesh(new THREE.BoxGeometry(3.35, 1.8, 0.045), shelterGlass, 6);
+    const shelterBenches = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.12, 0.48), benchWood, 6);
+    const signalPoles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.095, 3.8, 8), streetMetal, 12);
+    const signalBoxes = new THREE.InstancedMesh(new RoundedBoxGeometry(0.38, 0.95, 0.3, 3, 0.06), streetMetal, 12);
+    const signalLenses = [
+      new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), signalRed, 12),
+      new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), signalAmber, 12),
+      new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), signalGreen, 12),
+    ];
+    const propDummy = new THREE.Object3D();
+    const place = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, yaw = 0) => {
+      propDummy.position.set(x, y, z);
+      propDummy.rotation.set(0, yaw, 0);
+      propDummy.scale.set(sx, sy, sz);
+      propDummy.updateMatrix();
+      mesh.setMatrixAt(index, propDummy.matrix);
+    };
+    let benchCount = 0, binCount = 0, shelterCount = 0, signalCount = 0;
+    const addBench = (x: number, z: number, yaw = 0) => {
+      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      const legOffsets: [number, number][] = [[-0.62, -0.12], [0.62, -0.12], [-0.62, 0.12], [0.62, 0.12]];
+      legOffsets.forEach(([lx, lz], i) => place(benchLegs, benchCount * 4 + i, x + lx * c - lz * sn, 0.25, z + lx * sn + lz * c, 1, 1, 1, yaw));
+      place(benchSeats, benchCount, x, 0.52, z, 1, 1, 1, yaw);
+      place(benchBacks, benchCount, x - Math.sin(yaw) * 0.2, 0.86, z + Math.cos(yaw) * 0.2, 1, 1, 1, yaw);
+      benchCount++;
+    };
+    const addBin = (x: number, z: number) => {
+      place(binBodies, binCount, x, 0.42, z);
+      place(binLids, binCount, x, 0.84, z);
+      binCount++;
+    };
+    // Park seating and bins.
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      addBench(22 + Math.cos(angle) * 15, -22 + Math.sin(angle) * 15, -angle);
+      if (i % 2 === 0) addBin(22 + Math.cos(angle) * 11, -22 + Math.sin(angle) * 11);
+    }
+    for (let i = 0; i < 4; i++) addBench(-88 + (i - 1.5) * 7, 111, Math.PI);
+    // Six bus shelters on selected arterial sidewalks, with open street-facing sides.
+    for (const [x, z, yaw] of [[-98, -204, 0], [98, -116, Math.PI], [-98, 16, 0], [98, 104, Math.PI], [-98, 192, 0], [98, 236, Math.PI]] as number[][]) {
+      const c = shelterCount++;
+      place(shelterPosts, c * 4, x - 1.65, 1.17, z - 0.7, 1, 1, 1, yaw);
+      place(shelterPosts, c * 4 + 1, x + 1.65, 1.17, z - 0.7, 1, 1, 1, yaw);
+      place(shelterPosts, c * 4 + 2, x - 1.65, 1.17, z + 0.7, 1, 1, 1, yaw);
+      place(shelterPosts, c * 4 + 3, x + 1.65, 1.17, z + 0.7, 1, 1, 1, yaw);
+      place(shelterRoofs, c, x, 2.38, z, 1, 1, 1, yaw);
+      place(shelterPanels, c, x, 1.22, z - 0.68, 1, 1, 1, yaw);
+      place(shelterBenches, c, x, 0.55, z + 0.05, 1, 1, 1, yaw);
+      addBin(x + 2.25, z + 0.3);
+    }
+    // Traffic signals are placed at a handful of major junctions, not every crossing.
+    for (const [x, z, yaw] of [[-11, -132, 0], [11, -44, Math.PI], [-11, 44, 0], [11, 132, Math.PI], [-55, 0, Math.PI / 2], [55, 88, -Math.PI / 2]] as number[][]) {
+      const c = signalCount++;
+      place(signalPoles, c, x, 1.9, z, 1, 1, 1);
+      place(signalBoxes, c, x + Math.sin(yaw) * 0.22, 3.35, z + Math.cos(yaw) * 0.22, 1, 1, 1, yaw);
+      for (let lens = 0; lens < 3; lens++) place(signalLenses[lens], c, x + Math.sin(yaw) * 0.42, 3.66 - lens * 0.3, z + Math.cos(yaw) * 0.42, 1, 1, 1, yaw);
+    }
+    for (const mesh of [benchLegs, benchSeats, benchBacks, binBodies, binLids, shelterPosts, shelterRoofs, shelterPanels, shelterBenches, signalPoles, signalBoxes, ...signalLenses]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    benchLegs.count = benchCount * 4;
+    benchSeats.count = benchCount;
+    benchBacks.count = benchCount;
+    binBodies.count = binCount;
+    binLids.count = binCount;
+    shelterPosts.count = shelterCount * 4;
+    shelterRoofs.count = shelterCount;
+    shelterPanels.count = shelterCount;
+    shelterBenches.count = shelterCount;
+    signalPoles.count = signalCount;
+    signalBoxes.count = signalCount;
+    signalLenses.forEach((mesh) => { mesh.count = signalCount; });
+    scene.add(benchLegs, benchSeats, benchBacks, binBodies, binLids, shelterPosts, shelterRoofs, shelterPanels, shelterBenches, signalPoles, signalBoxes, ...signalLenses);
+
     // Low-density ambient traffic follows the long east-west avenue.
     const parkedCars = [
       createCar(scene, -3.8, 13, 0x9d3f35, 0),
