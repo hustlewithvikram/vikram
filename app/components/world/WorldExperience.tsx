@@ -541,8 +541,9 @@ export default function WorldExperience() {
       createCar(scene, 65, -4.1, 0x9b5145, Math.PI / 2),
       createCar(scene, 205, 4.1, 0x626c62, -Math.PI / 2),
     ];
+    const allCars = [...parkedCars, ...traffic];
     const vehicleState = new Map<THREE.Group, { speed: number }>();
-    [...parkedCars, ...traffic].forEach((car) => vehicleState.set(car, { speed: 0 }));
+    allCars.forEach((car) => vehicleState.set(car, { speed: 0 }));
     let activeVehicle: THREE.Group | null = null;
     const carHalfWidth = 1.18, carHalfLength = 2.35;
 
@@ -817,7 +818,9 @@ export default function WorldExperience() {
       // Traffic loops through the avenue in opposite directions.
       traffic.forEach((car, index) => {
         const direction = index % 2 === 0 ? 1 : -1;
-        car.position.x += direction * delta * (index % 2 === 0 ? 5.2 : 4.4);
+        const trafficSpeed = direction * (index % 2 === 0 ? 5.2 : 4.4);
+        car.position.x += trafficSpeed * delta;
+        vehicleState.get(car)!.speed = trafficSpeed;
         if (car.position.x > 315) car.position.x = -315;
         if (car.position.x < -315) car.position.x = 315;
       });
@@ -1018,7 +1021,7 @@ export default function WorldExperience() {
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
       // Animate wheel rotation from actual vehicle speed; front wheels also steer.
-      [...parkedCars, ...traffic].forEach((car) => {
+      allCars.forEach((car) => {
         const speed = vehicleState.get(car)?.speed ?? 0;
         const wheels = car.userData.wheels as THREE.Group[] | undefined;
         const frontWheels = car.userData.frontWheels as THREE.Group[] | undefined;
