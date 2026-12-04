@@ -664,6 +664,76 @@ export default function WorldExperience() {
     }
     scene.add(curbInstances, edgeLineInstances);
 
+    // Manhole covers and storm-water grates add small-scale street texture.
+    // They are kept away from junction mouths and lane markings.
+    const utilityMetal = new THREE.MeshStandardMaterial({ color: 0x596166, metalness: 0.78, roughness: 0.42 });
+    const utilityDark = new THREE.MeshStandardMaterial({ color: 0x252c30, metalness: 0.5, roughness: 0.72 });
+    const manholeRims = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.48, 0.48, 0.055, 16), utilityMetal, 64);
+    const manholeCovers = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.06, 16), utilityDark, 64);
+    const manholeSlots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.045, 0.018, 0.2), utilityMetal, 256);
+    const drainFrames = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.045, 0.34), utilityMetal, 48);
+    const drainSlots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.045, 0.025, 0.24), utilityDark, 240);
+    const utilityDummy = new THREE.Object3D();
+    let manholeCount = 0, manholeSlotCount = 0, drainCount = 0, drainSlotCount = 0;
+    const setUtility = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, yaw = 0) => {
+      utilityDummy.position.set(x, y, z);
+      utilityDummy.rotation.set(0, yaw, 0);
+      utilityDummy.scale.set(sx, sy, sz);
+      utilityDummy.updateMatrix();
+      mesh.setMatrixAt(index, utilityDummy.matrix);
+    };
+    for (let roadIndex = 0; roadIndex < roadCenters.length; roadIndex++) {
+      const center = roadCenters[roadIndex];
+      const utilityPositions = [-242, -154, -66, 66, 154, 242];
+      for (let positionIndex = 0; positionIndex < utilityPositions.length; positionIndex++) {
+        const distance = utilityPositions[positionIndex];
+        if ((roadIndex + positionIndex) % 2 === 0) {
+          const x = center + 4.65;
+          const z = distance;
+          const index = manholeCount++;
+          setUtility(manholeRims, index, x, 0.035, z);
+          setUtility(manholeCovers, index, x, 0.072, z);
+          for (let slot = 0; slot < 4; slot++) {
+            setUtility(manholeSlots, manholeSlotCount++, x, 0.108, z - 0.21 + slot * 0.14, 1, 1, 1);
+          }
+        } else if ((roadIndex + positionIndex) % 3 === 0) {
+          const x = distance;
+          const z = center - 4.65;
+          const index = manholeCount++;
+          setUtility(manholeRims, index, x, 0.035, z);
+          setUtility(manholeCovers, index, x, 0.072, z);
+          for (let slot = 0; slot < 4; slot++) {
+            setUtility(manholeSlots, manholeSlotCount++, x - 0.21 + slot * 0.14, 0.108, z, 1, 1, 1, Math.PI / 2);
+          }
+        }
+      }
+      // Drain grates sit near the road edge at the midpoint of selected blocks.
+      if (roadIndex % 2 === 0) {
+        for (const side of [-1, 1]) {
+          const x = center + side * 6.05;
+          const z = roadIndex % 4 === 0 ? -110 : 110;
+          setUtility(drainFrames, drainCount, x, 0.035, z);
+          for (let slot = 0; slot < 5; slot++) {
+            setUtility(drainSlots, drainSlotCount++, x - 0.43 + slot * 0.215, 0.065, z, 1, 1, 1, Math.PI / 2);
+          }
+          drainCount++;
+        }
+      }
+    }
+    manholeRims.count = manholeCount;
+    manholeCovers.count = manholeCount;
+    manholeSlots.count = manholeSlotCount;
+    drainFrames.count = drainCount;
+    drainSlots.count = drainSlotCount;
+    for (const mesh of [manholeRims, manholeCovers, manholeSlots, drainFrames, drainSlots]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(manholeRims, manholeCovers, manholeSlots, drainFrames, drainSlots);
+
     // Broken centre markings stop before junctions so they never run through crossings.
     const dashCount = 13 * 45;
     const dashXInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.025, 4.2), lanePaint, dashCount);
