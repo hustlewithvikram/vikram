@@ -755,16 +755,61 @@ export default function WorldExperience() {
       const forwardInput = THREE.MathUtils.clamp(keyForward - input.joystickY, -1, 1);
       const sideInput = THREE.MathUtils.clamp(keySide + input.joystickX, -1, 1);
       const moving = Math.abs(forwardInput) > 0.04 || Math.abs(sideInput) > 0.04;
+      const collidesAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
+        playerBounds.min.set(x - 0.42, 0.05, z - 0.42);
+        playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
+        let blockedByVehicle = false;
+        carBounds.forEach((bounds, car) => {
+          if (car === ignoredVehicle || !bounds.intersectsBox(playerBounds)) return;
+          // Use the car's local oriented rectangle after the broad-phase AABB test.
+          // This avoids false collisions at the corners of rotated cars.
+          const dx = x - car.position.x;
+          const dz = z - car.position.z;
+          const cosine = Math.cos(car.rotation.y);
+          const sine = Math.sin(car.rotation.y);
+          const localX = dx * cosine - dz * sine;
+          const localZ = dx * sine + dz * cosine;
+          if (Math.abs(localX) < carHalfWidth + 0.46 && Math.abs(localZ) < carHalfLength + 0.46) blockedByVehicle = true;
+        });
+        if (blockedByVehicle) return true;
+        for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(playerBounds)) return true;
+        const blockX = Math.round(x / 44);
+        const blockZ = Math.round(z / 44);
+        for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
+          for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
+            const nearby = colliderBuckets.get(`${gx},${gz}`);
+            if (!nearby) continue;
+            for (const collider of nearby) if (collider.intersectsBox(playerBounds)) return true;
+          }
+        }
+        return false;
+      };
       if (input.vehicleAction) {
         input.vehicleAction = false;
         if (activeVehicle) {
-          const yaw = activeVehicle.rotation.y;
-          const exitX = activeVehicle.position.x + Math.cos(yaw) * 2.2;
-          const exitZ = activeVehicle.position.z - Math.sin(yaw) * 2.2;
-          avatar.root.position.set(exitX, 0, exitZ);
-          avatar.root.visible = true;
-          activeVehicle = null;
-          setDriving(false);
+          const vehicle = activeVehicle;
+          const yaw = vehicle.rotation.y;
+          const cosine = Math.cos(yaw);
+          const sine = Math.sin(yaw);
+          const sideOffset = carHalfWidth + 0.9;
+          const endOffset = carHalfLength + 0.9;
+          const exitOffsets: [number, number][] = [
+            [sideOffset, 0], [-sideOffset, 0], [0, endOffset], [0, -endOffset],
+          ];
+          let exited = false;
+          for (const [localX, localZ] of exitOffsets) {
+            const exitX = vehicle.position.x + localX * cosine + localZ * sine;
+            const exitZ = vehicle.position.z - localX * sine + localZ * cosine;
+            if (collidesAt(exitX, exitZ, vehicle)) continue;
+            avatar.root.position.set(exitX, 0, exitZ);
+            avatar.root.visible = true;
+            activeVehicle = null;
+            setDriving(false);
+            exited = true;
+            break;
+          }
+          // Never place the player inside a wall, tree or neighbouring vehicle.
+          if (!exited) vehicleState.get(vehicle)!.speed = 0;
         } else {
           let nearest: THREE.Group | null = null, nearestDistance = 5.5;
           for (const car of parkedCars) {
@@ -821,28 +866,6 @@ export default function WorldExperience() {
         nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
-        const collidesAt = (x: number, z: number) => {
-          playerBounds.min.set(x - 0.42, 0.05, z - 0.42);
-          playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
-          const blockX = Math.round(x / 44);
-          const blockZ = Math.round(z / 44);
-          let hitsVehicle = false;
-          carBounds.forEach((bounds) => {
-            if (bounds.intersectsBox(playerBounds)) hitsVehicle = true;
-          });
-          if (hitsVehicle) return true;
-          for (const bounds of staticObstacleBoxes) if (bounds.intersectsBox(playerBounds)) return true;
-          for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
-            for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
-              const nearby = colliderBuckets.get(`${gx},${gz}`);
-              if (!nearby) continue;
-              for (const collider of nearby) {
-                if (collider.intersectsBox(playerBounds)) return true;
-              }
-            }
-          }
-          return false;
-        };
         // Resolve each axis independently so the player can slide along walls.
         if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
         if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
