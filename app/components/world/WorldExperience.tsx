@@ -617,6 +617,53 @@ export default function WorldExperience() {
       scene.add(pavementNetwork);
     }
 
+    // Raised kerbs and restrained edge lines follow the exact same straight
+    // road segments, leaving every junction mouth open for pedestrian crossings.
+    const roadSegmentCount = roadCenters.length * roadRanges.length * 4;
+    const curbMaterial = new THREE.MeshStandardMaterial({ color: 0x8e8b80, roughness: 0.92 });
+    const edgeLineMaterial = new THREE.MeshStandardMaterial({ color: 0xc9c9bc, roughness: 0.82 });
+    const curbInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), curbMaterial, roadSegmentCount);
+    const edgeLineInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), edgeLineMaterial, roadSegmentCount);
+    const roadDetailDummy = new THREE.Object3D();
+    let roadDetailIndex = 0;
+    for (const center of roadCenters) {
+      for (const [from, to] of roadRanges) {
+        const length = to - from;
+        const middle = (from + to) / 2;
+        for (const side of [-1, 1]) {
+          roadDetailDummy.position.set(center + side * 7.52, 0.12, middle);
+          roadDetailDummy.scale.set(0.2, 0.24, length);
+          roadDetailDummy.rotation.set(0, 0, 0);
+          roadDetailDummy.updateMatrix();
+          curbInstances.setMatrixAt(roadDetailIndex, roadDetailDummy.matrix);
+          roadDetailDummy.position.set(center + side * 6.72, 0.022, middle);
+          roadDetailDummy.scale.set(0.09, 0.025, length);
+          roadDetailDummy.updateMatrix();
+          edgeLineInstances.setMatrixAt(roadDetailIndex, roadDetailDummy.matrix);
+
+          roadDetailDummy.position.set(middle, 0.12, center + side * 7.52);
+          roadDetailDummy.scale.set(length, 0.24, 0.2);
+          roadDetailDummy.updateMatrix();
+          curbInstances.setMatrixAt(roadDetailIndex + 1, roadDetailDummy.matrix);
+          roadDetailDummy.position.set(middle, 0.022, center + side * 6.72);
+          roadDetailDummy.scale.set(length, 0.025, 0.09);
+          roadDetailDummy.updateMatrix();
+          edgeLineInstances.setMatrixAt(roadDetailIndex + 1, roadDetailDummy.matrix);
+          roadDetailIndex += 2;
+        }
+      }
+    }
+    curbInstances.count = roadDetailIndex;
+    edgeLineInstances.count = roadDetailIndex;
+    for (const mesh of [curbInstances, edgeLineInstances]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(curbInstances, edgeLineInstances);
+
     // Broken centre markings stop before junctions so they never run through crossings.
     const dashCount = 13 * 45;
     const dashXInstances = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.025, 4.2), lanePaint, dashCount);
