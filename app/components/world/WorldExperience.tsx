@@ -1953,7 +1953,10 @@ export default function WorldExperience() {
         ? activeVehicle.rotation.y + (vehicleState.get(activeVehicle)!.speed < -0.65 ? Math.PI : 0)
         : avatar.root.rotation.y;
       const yawDelta = Math.atan2(Math.sin(followHeading - input.cameraYaw), Math.cos(followHeading - input.cameraYaw));
-      input.cameraYaw += yawDelta * (1 - Math.exp(-(activeVehicle ? 3.8 : 2.8) * delta));
+      const userLooking = input.mouseLooking || Array.from(input.touches.values()).some((touch) => touch.role === "look");
+      if (!userLooking) {
+        input.cameraYaw += yawDelta * (1 - Math.exp(-(activeVehicle ? 3.8 : 2.8) * delta));
+      }
       const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
       const horizontal = Math.cos(input.cameraPitch) * followDistance;
       desiredCamera.set(
