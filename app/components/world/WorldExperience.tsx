@@ -1432,8 +1432,8 @@ export default function WorldExperience() {
       if (bucket) bucket.push(collider);
       else staticObstacleBuckets.set(key, [collider]);
     }
-    const parkedVehicleIds = new Map<THREE.Group, string>();
-    parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
+    const vehicleIds = new Map<THREE.Group, string>();
+    allCars.forEach((car, index) => vehicleIds.set(car, "vehicle-" + index));
     let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
     let rapierCharacterPhysics: RapierCharacterPhysics | null = null;
     let characterPhysicsDisposed = false;
@@ -1450,8 +1450,8 @@ export default function WorldExperience() {
     void createRapierVehiclePhysics(
       buildingColliders,
       staticObstacleBoxes,
-      parkedCars.map((car) => ({
-        id: parkedVehicleIds.get(car)!,
+      allCars.map((car) => ({
+        id: vehicleIds.get(car)!,
         x: car.position.x,
         z: car.position.z,
         rotation: car.rotation.y,
@@ -1463,8 +1463,8 @@ export default function WorldExperience() {
           return;
         }
         // Reconcile positions in case the player entered a car while WASM initialized.
-        parkedCars.forEach((car) => {
-          physics.setTransform(parkedVehicleIds.get(car)!, {
+        allCars.forEach((car) => {
+          physics.setTransform(vehicleIds.get(car)!, {
             x: car.position.x,
             y: 0.72,
             z: car.position.z,
@@ -1880,6 +1880,21 @@ export default function WorldExperience() {
         .addScaledVector(right, sideInput);
       if (move.lengthSq() > 1) move.normalize();
 
+      // Traffic remains visually driven by its lane loop, but its fixed Rapier
+      // bodies are repositioned before each physics step so player-driven cars
+      // still collide with moving traffic instead of passing through it.
+      if (rapierVehiclePhysics) {
+        traffic.forEach((car) => {
+          rapierVehiclePhysics!.setTransform(vehicleIds.get(car)!, {
+            x: car.position.x,
+            y: 0.72,
+            z: car.position.z,
+            rotation: car.rotation.y,
+            speed: vehicleState.get(car)!.speed,
+          });
+        });
+      }
+
       if (activeVehicle) {
         const state = vehicleState.get(activeVehicle)!;
         // The car model faces local +Z and the arcade controller advances along +Z at yaw 0.
@@ -1887,13 +1902,13 @@ export default function WorldExperience() {
         const vehicleThrottle = forwardInput;
         const vehicleSteering = -sideInput;
         if (rapierVehiclePhysics) {
-          const vehicleId = parkedVehicleIds.get(activeVehicle)!;
+          const vehicleId = vehicleIds.get(activeVehicle)!;
           rapierVehiclePhysics.step(delta, vehicleId, {
             throttle: vehicleThrottle,
             steering: vehicleSteering,
           });
           parkedCars.forEach((car) => {
-            const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
+            const transform = rapierVehiclePhysics!.getTransform(vehicleIds.get(car)!);
             if (!transform) return;
             car.position.set(transform.x, transform.y - 0.72, transform.z);
             car.rotation.y = transform.rotation;
@@ -1960,7 +1975,7 @@ export default function WorldExperience() {
         rapierVehiclePhysics?.step(delta, null, { throttle: 0, steering: 0 });
         if (rapierVehiclePhysics) {
           parkedCars.forEach((car) => {
-            const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
+            const transform = rapierVehiclePhysics!.getTransform(vehicleIds.get(car)!);
             if (!transform) return;
             car.position.set(transform.x, transform.y - 0.72, transform.z);
             car.rotation.y = transform.rotation;
