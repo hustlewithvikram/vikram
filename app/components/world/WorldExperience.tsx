@@ -1959,10 +1959,13 @@ export default function WorldExperience() {
       }
       const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
       const horizontal = Math.cos(input.cameraPitch) * followDistance;
+      // cameraYaw represents the direction the character/vehicle is facing;
+      // place the camera 180° behind that heading so the player is seen from the back.
+      const cameraBehindYaw = input.cameraYaw + Math.PI;
       desiredCamera.set(
-        followTarget.position.x + Math.sin(input.cameraYaw) * horizontal,
+        followTarget.position.x + Math.sin(cameraBehindYaw) * horizontal,
         followTarget.position.y + 1.6 + Math.sin(input.cameraPitch) * followDistance + 1.2,
-        followTarget.position.z + Math.cos(input.cameraYaw) * horizontal,
+        followTarget.position.z + Math.cos(cameraBehindYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-(activeVehicle ? 5.5 : 6.5) * delta));
       lookTarget.set(followTarget.position.x, followTarget.position.y + (activeVehicle ? 1.25 : 1.5), followTarget.position.z);
