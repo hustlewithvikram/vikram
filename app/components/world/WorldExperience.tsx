@@ -2686,7 +2686,7 @@ export default function WorldExperience() {
       {settingsOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-label="World settings" className="flex max-h-[min(760px,92dvh)] w-full max-w-[860px] min-w-0 overflow-hidden rounded-[32px] border border-white/10 bg-[#172029]/88 text-white shadow-[0_24px_100px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
-            <aside className="flex w-[68px] shrink-0 flex-col border-r border-white/10 bg-white/[0.035] p-1.5 sm:w-[196px] sm:p-4">
+            <aside className="flex w-[68px] shrink-0 flex-col overflow-y-auto border-r border-white/10 bg-white/[0.035] p-1.5 sm:w-[196px] sm:p-4">
               <div className="mb-5 hidden px-2 pt-2 sm:block">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">World menu</p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight">Settings</h2>
