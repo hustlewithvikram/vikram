@@ -542,6 +542,7 @@ export default function WorldExperience() {
     let cityAssetLoaded = false;
     let worldDisposed = false;
     let primaryDriveableCar: THREE.Group | null = null;
+    const importedDriveableCars: THREE.Group[] = [];
     const cityBuildingColliders: THREE.Box3[] = [];
     const cityObstacleColliders: THREE.Box3[] = [];
     const cityGroundRaycaster = new THREE.Raycaster();
@@ -589,7 +590,8 @@ export default function WorldExperience() {
           if (!(object instanceof THREE.Mesh)) return;
           const name = object.name;
           const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
-          const isObstacle = /Tree|Palm|Traffic_Signal|Street_Lamp|Gas_Lamp|Garden_Bush|Parked_Car/.test(name);
+          const isParkedCar = /Parked_Car/.test(name);
+          const isObstacle = /Tree|Palm|Traffic_Signal|Street_Lamp|Gas_Lamp|Garden_Bush/.test(name);
           if (name === "Streets_And_Ground") {
             cityGroundMesh = object;
             // Terrain triangles in this asset are not consistently wound. Keep
@@ -601,7 +603,23 @@ export default function WorldExperience() {
           }
           object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
           object.receiveShadow = !isMobile;
-          if (isBuilding || isObstacle) {
+          if (isParkedCar) {
+            // Give each authored parked-car mesh its own vehicle root while
+            // preserving its exact world transform and model geometry.
+            const worldPosition = object.getWorldPosition(new THREE.Vector3());
+            const worldQuaternion = object.getWorldQuaternion(new THREE.Quaternion());
+            const worldScale = object.getWorldScale(new THREE.Vector3());
+            const vehicle = new THREE.Group();
+            vehicle.name = `Driveable_${name}_${importedDriveableCars.length + 1}`;
+            vehicle.position.copy(worldPosition);
+            vehicle.quaternion.copy(worldQuaternion);
+            vehicle.scale.copy(worldScale);
+            scene.add(vehicle);
+            vehicle.attach(object);
+            importedDriveableCars.push(vehicle);
+          } else if (name !== "Streets_And_Ground" && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
+            // Static mesh bounds cover buildings plus authored street furniture,
+            // bridge structures, barriers and other solid environment geometry.
             const bounds = new THREE.Box3().setFromObject(object);
             if (!bounds.isEmpty()) (isBuilding ? cityBuildingColliders : cityObstacleColliders).push(bounds);
           }
@@ -1509,16 +1527,24 @@ export default function WorldExperience() {
     const carBounds = new Map<THREE.Group, THREE.Box3>();
     [...parkedCars, ...traffic].forEach((car) => carBounds.set(car, new THREE.Box3()));
     void cityAssetReady.then(() => {
-      if (!cityAssetLoaded || !primaryDriveableCar) return;
+      if (!cityAssetLoaded) return;
+      // The imported map is authoritative: hide every procedural vehicle and
+      // register every authored parked car as enterable and driveable.
       for (const car of allCars) {
-        if (car !== primaryDriveableCar) {
-          car.visible = false;
-          carBounds.delete(car);
-        }
+        car.visible = false;
+        carBounds.delete(car);
       }
-      parkedCars.splice(1);
-      traffic.splice(0);
-      allCars.splice(0, allCars.length, primaryDriveableCar);
+      parkedCars.splice(0, parkedCars.length);
+      traffic.splice(0, traffic.length);
+      allCars.splice(0, allCars.length);
+      importedDriveableCars.forEach((car) => {
+        car.visible = true;
+        parkedCars.push(car);
+        allCars.push(car);
+        vehicleState.set(car, { speed: 0 });
+        carBounds.set(car, new THREE.Box3());
+      });
+      primaryDriveableCar = importedDriveableCars[0] ?? null;
     });
     windTrees.forEach((tree) => {
       const x = tree.position.x, z = tree.position.z;
@@ -1575,6 +1601,7 @@ export default function WorldExperience() {
       .catch((error) => console.warn("Rapier character physics unavailable; using fallback collision.", error));
 
     const clock = new THREE.Clock();
+    let characterGroundY = avatar.root.position.y;
     let frame = 0;
     let walkPhase = 0;
     const desiredCamera = new THREE.Vector3();
@@ -2087,11 +2114,15 @@ export default function WorldExperience() {
       if (cityAssetLoaded) {
         if (activeVehicle) {
           activeVehicle.position.y = getCityGroundHeight(activeVehicle.position.x, activeVehicle.position.z);
-          avatar.root.position.y = activeVehicle.position.y;
+          characterGroundY = activeVehicle.position.y;
+          avatar.root.position.y = characterGroundY;
         } else {
-          avatar.root.position.y = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
+          characterGroundY = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
+          avatar.root.position.y = characterGroundY;
         }
-        rapierCharacterPhysics?.setGroundHeight(avatar.root.position.y);
+        rapierCharacterPhysics?.setGroundHeight(characterGroundY);
+      } else {
+        characterGroundY = avatar.root.position.y;
       }
       // Animate wheel rotation from actual vehicle speed; front wheels also steer.
       allCars.forEach((car) => {
@@ -2120,7 +2151,9 @@ export default function WorldExperience() {
       avatar.forearmPivots[1].rotation.x = characterMoving ? -0.18 - Math.max(0, oppositeStride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[1].rotation.x, 0, 8, delta);
       avatar.torso.rotation.x = characterMoving ? (sprintingNow ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
       avatar.head.rotation.z = characterMoving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
-      avatar.root.position.y = characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0;
+      // Keep the avatar and Rapier capsule grounded on imported terrain; apply
+      // only a small additive step-bob instead of resetting the root to Y=0.
+      avatar.root.position.y = characterGroundY + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
 
       const followTarget = activeVehicle ?? avatar.root;
       // Keep the camera behind the direction of travel. Reverse driving places
