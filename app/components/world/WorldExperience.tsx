@@ -2477,6 +2477,7 @@ export default function WorldExperience() {
   },[lookSensitivity,walkSpeed,runSpeed,cameraDistance,cameraFov,invertLookY,dayCycleMinutes,ambientEffects]);
 
   useEffect(() => {
+    if (!settingsLoaded) return;
     const renderer = rendererRef.current;
     const sun = sunLightRef.current;
     if (!renderer || !sun) return;
@@ -2490,7 +2491,7 @@ export default function WorldExperience() {
     const shadowResolution = graphicsQuality === "high" ? (isMobile ? 2048 : 3072) : graphicsQuality === "performance" ? 1024 : (isMobile ? 1536 : 2048);
     sun.shadow.mapSize.set(shadowResolution, shadowResolution);
     sun.shadow.needsUpdate = true;
-  }, [graphicsQuality, shadowsEnabled]);
+  }, [graphicsQuality, shadowsEnabled, settingsLoaded]);
 
   const settingsSections = [
     { id: "general" as const, label: "General", detail: "World preferences" },
