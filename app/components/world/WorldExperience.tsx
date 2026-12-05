@@ -6,6 +6,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
+import { createWorldAudio, type WorldAudio, type WorldMusicTrack } from "./WorldAudio";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -484,12 +485,19 @@ export default function WorldExperience() {
   const [cityLoading, setCityLoading] = useState(true);
   const [mapTelemetry, setMapTelemetry] = useState({ x: 0, y: 0, z: -220, heading: 0, driving: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general"); 
+  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character" | "audio">("general"); 
   const mapVisibleRef = useRef(false);
   useEffect(() => {
     mapVisibleRef.current = settingsOpen && settingsTab === "map";
   }, [settingsOpen, settingsTab]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [posture, setPosture] = useState<"stand" | "crouch" | "prone">("stand");
+  const [musicEnabled, setMusicEnabled] = useState(false);
+  const [musicTrack, setMusicTrack] = useState<WorldMusicTrack>("sunset-drive");
+  const [musicVolume, setMusicVolume] = useState(0.8);
+  const [engineVolume, setEngineVolume] = useState(0.75);
+  const audioRef = useRef<WorldAudio | null>(null);
+  const audioPrefsRef = useRef({ musicEnabled: false, musicTrack: "sunset-drive" as WorldMusicTrack });
   const savedPlayerPositionRef = useRef<{ x: number; z: number; heading: number } | null>(null);
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [characterSelection, setCharacterSelection] = useState<"male" | "robot">("male");
@@ -500,6 +508,15 @@ export default function WorldExperience() {
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
   const [walkSpeed,setWalkSpeed]=useState(7.2),[runSpeed,setRunSpeed]=useState(11.5),[cameraDistance,setCameraDistance]=useState(8.5),[cameraFov,setCameraFov]=useState(65),[invertLookY,setInvertLookY]=useState(false),[dayCycleMinutes,setDayCycleMinutes]=useState(15),[ambientEffects,setAmbientEffects]=useState(true);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  useEffect(() => { audioPrefsRef.current = { musicEnabled, musicTrack }; }, [musicEnabled, musicTrack]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.setMusicVolume(musicVolume);
+    audio.setEngineVolume(engineVolume);
+    if (!musicEnabled) audio.stopMusic();
+  }, [musicEnabled, musicTrack, musicVolume, engineVolume]);
+  useEffect(() => { inputRef.current.posture = posture; }, [posture]);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
   const pixelRatioCapRef=useRef(1.1);
@@ -515,6 +532,8 @@ export default function WorldExperience() {
     mouseLooking: false,
     sprinting: false,
     vehicleAction: false,
+    jumpRequested: false,
+    posture: "stand" as "stand" | "crouch" | "prone",
     lastForwardTap: 0,
     doubleTapSprint: false,
     lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects,
@@ -554,6 +573,10 @@ export default function WorldExperience() {
         setInvertLookY(typeof saved.invertLookY === "boolean" ? saved.invertLookY : false);
         setDayCycleMinutes(numberInRange("dayCycleMinutes", 2, 20, 15));
         setAmbientEffects(typeof saved.ambientEffects === "boolean" ? saved.ambientEffects : true);
+        setMusicEnabled(typeof saved.musicEnabled === "boolean" ? saved.musicEnabled : false);
+        if (saved.musicTrack === "sunset-drive" || saved.musicTrack === "neon-coast" || saved.musicTrack === "open-road") setMusicTrack(saved.musicTrack);
+        setMusicVolume(numberInRange("musicVolume", 0, 1, 0.8));
+        setEngineVolume(numberInRange("engineVolume", 0, 1, 0.75));
       }
     } catch (error) {
       console.warn("Could not restore saved world settings; using defaults.", error);
@@ -580,11 +603,15 @@ export default function WorldExperience() {
         dayCycleMinutes,
         ambientEffects,
         playerPosition: savedPlayerPositionRef.current,
+        musicEnabled,
+        musicTrack,
+        musicVolume,
+        engineVolume,
       }));
     } catch (error) {
       console.warn("Could not save world settings to local storage.", error);
     }
-  }, [settingsLoaded, characterSelection, graphicsQuality, shadowsEnabled, lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects]);
+  }, [settingsLoaded, characterSelection, graphicsQuality, shadowsEnabled, lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects, musicEnabled, musicTrack, musicVolume, engineVolume]);
 
   useEffect(() => {
     if (!settingsLoaded) return;
@@ -592,6 +619,15 @@ export default function WorldExperience() {
     if (!mount) return;
 
     const scene = new THREE.Scene();
+    let worldAudio: WorldAudio | null = null;
+    try {
+      worldAudio = createWorldAudio();
+      audioRef.current = worldAudio;
+      worldAudio.setMusicVolume(musicVolume);
+      worldAudio.setEngineVolume(engineVolume);
+    } catch (error) {
+      console.warn("World audio is unavailable in this browser.", error);
+    }
     scene.background = new THREE.Color(0xd99a79);
     const fog = new THREE.Fog(0xd99a79, 90, 290);
     scene.fog = fog;
@@ -1750,6 +1786,8 @@ export default function WorldExperience() {
 
     const clock = new THREE.Clock();
     let characterGroundY = avatar.root.position.y;
+    let jumpVelocity = 0;
+    let jumpHeight = 0;
     let frame = 0;
     let walkPhase = 0;
     let mapTelemetryAccumulator = 0;
@@ -1783,7 +1821,7 @@ export default function WorldExperience() {
         ArrowUp: "arrowup", ArrowDown: "arrowdown",
         ArrowLeft: "arrowleft", ArrowRight: "arrowright",
         ShiftLeft: "shift", ShiftRight: "shift", Space: " ",
-        KeyE: "e",
+        KeyE: "e", KeyC: "c", KeyZ: "z",
       };
       return codeMap[event.code] ?? event.key.toLowerCase();
     };
@@ -1803,6 +1841,9 @@ export default function WorldExperience() {
         }
         inputRef.current.lastForwardTap = now;
       }
+      if (key === " " && !event.repeat) inputRef.current.jumpRequested = true;
+      if (key === "c" && !event.repeat) setPosture((current) => current === "crouch" ? "stand" : "crouch");
+      if (key === "z" && !event.repeat) setPosture((current) => current === "prone" ? "stand" : "prone");
       if (key === "e" && !event.repeat) {
         event.preventDefault();
         inputRef.current.vehicleAction = true;
@@ -1828,6 +1869,7 @@ export default function WorldExperience() {
     };
 
     const onPointerDown = (event: PointerEvent) => {
+      void worldAudio?.resume().then(() => { if (audioPrefsRef.current.musicEnabled) worldAudio?.playTrack(audioPrefsRef.current.musicTrack); });
       const input = inputRef.current;
       if (event.pointerType === "mouse") {
         if (event.button !== 0) return;
@@ -2050,8 +2092,9 @@ export default function WorldExperience() {
       const sideInput = THREE.MathUtils.clamp(keySide + input.joystickX, -1, 1);
       const moving = Math.abs(forwardInput) > 0.04 || Math.abs(sideInput) > 0.04;
       const collidesWithVehicleAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
+        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
         playerBounds.min.set(x - 0.42, avatar.root.position.y + 0.05, z - 0.42);
-        playerBounds.max.set(x + 0.42, avatar.root.position.y + 2.15, z + 0.42);
+        playerBounds.max.set(x + 0.42, avatar.root.position.y + postureHeight, z + 0.42);
         let blocked = false;
         carBounds.forEach((bounds, car) => {
           if (car === ignoredVehicle || !bounds.intersectsBox(playerBounds)) return;
@@ -2067,8 +2110,9 @@ export default function WorldExperience() {
       };
       const currentPlayerBounds = new THREE.Box3();
       const collidesAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
+        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
         playerBounds.min.set(x - 0.42, avatar.root.position.y + 0.05, z - 0.42);
-        playerBounds.max.set(x + 0.42, avatar.root.position.y + 2.15, z + 0.42);
+        playerBounds.max.set(x + 0.42, avatar.root.position.y + postureHeight, z + 0.42);
         currentPlayerBounds.min.set(
           avatar.root.position.x - 0.42,
           avatar.root.position.y + 0.05,
@@ -2076,7 +2120,7 @@ export default function WorldExperience() {
         );
         currentPlayerBounds.max.set(
           avatar.root.position.x + 0.42,
-          avatar.root.position.y + 2.15,
+          avatar.root.position.y + postureHeight,
           avatar.root.position.z + 0.42,
         );
         let blockedByVehicle = false;
@@ -2116,6 +2160,25 @@ export default function WorldExperience() {
           }
         }
         return false;
+      };
+      const vehicleProbeBounds = new THREE.Box3();
+      const vehicleCollidesAt = (x: number, z: number, yaw: number, ignoredVehicle: THREE.Group) => {
+        const extentX = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
+        const extentZ = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
+        vehicleProbeBounds.min.set(x - extentX, ignoredVehicle.position.y + 0.05, z - extentZ);
+        vehicleProbeBounds.max.set(x + extentX, ignoredVehicle.position.y + 1.95, z + extentZ);
+        if (vehicleProbeBounds.min.x < -230 || vehicleProbeBounds.max.x > 230 || vehicleProbeBounds.min.z < -230 || vehicleProbeBounds.max.z > 230) return true;
+        const blockX = Math.round(x / 44), blockZ = Math.round(z / 44);
+        for (let gx = blockX - 2; gx <= blockX + 2; gx++) {
+          for (let gz = blockZ - 2; gz <= blockZ + 2; gz++) {
+            const key = `${gx},${gz}`;
+            for (const collider of staticObstacleBuckets.get(key) ?? []) if (collider.intersectsBox(vehicleProbeBounds)) return true;
+            for (const collider of colliderBuckets.get(key) ?? []) if (collider.intersectsBox(vehicleProbeBounds)) return true;
+          }
+        }
+        let blockedByCar = false;
+        carBounds.forEach((bounds, car) => { if (car !== ignoredVehicle && bounds.intersectsBox(vehicleProbeBounds)) blockedByCar = true; });
+        return blockedByCar;
       };
       if (input.vehicleAction) {
         input.vehicleAction = false;
@@ -2212,37 +2275,34 @@ export default function WorldExperience() {
           (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + input.joystickX,
           -1, 1,
         );
-        // Keep the proven arcade controller active while the Rapier vehicle
-        // simulation is tuned and validated independently.
+        // Sweep movement in short increments to prevent tunnelling through walls,
+        // trees and parked cars. Resolve each axis independently for wall sliding.
         state.speed += vehicleThrottle * 34 * delta;
-          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.994 : 0.9998, delta * 60);
-          state.speed = THREE.MathUtils.clamp(state.speed, -12, 34);
-          const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
-          activeVehicle.rotation.y += vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
-          const yaw = activeVehicle.rotation.y;
-          const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
-          const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
-          // Capture the grounded height before defining the collision callback;
-          // TypeScript cannot preserve the activeVehicle narrowing inside closures.
-          const vehicleGroundY = activeVehicle.position.y;
-          const vehicleStartX = activeVehicle.position.x;
-          const vehicleStartZ = activeVehicle.position.z;
-          // Resolve each movement axis independently. A blocked corner can then
-          // slide along a wall instead of cancelling all motion and trapping the car.
-          // Avoid coarse imported building proxies locking the vehicle at spawn.
-          // The car always responds to throttle and stays inside the playable area.
-          const stepX = Math.sin(yaw) * state.speed * delta;
-          const stepZ = Math.cos(yaw) * state.speed * delta;
-          activeVehicle.position.x = THREE.MathUtils.clamp(
-            activeVehicle.position.x + stepX, -230 + ex, 230 - ex,
-          );
-          activeVehicle.position.z = THREE.MathUtils.clamp(
-            activeVehicle.position.z + stepZ, -230 + ez, 230 - ez,
-          );
+        state.speed *= Math.pow(vehicleThrottle === 0 ? 0.994 : 0.9998, delta * 60);
+        state.speed = THREE.MathUtils.clamp(state.speed, -12, 34);
+        const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
+        const yaw = activeVehicle.rotation.y + vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
+        const stepX = Math.sin(yaw) * state.speed * delta;
+        const stepZ = Math.cos(yaw) * state.speed * delta;
+        const substeps = Math.max(1, Math.ceil(Math.hypot(stepX, stepZ) / 0.42));
+        const incrementX = stepX / substeps, incrementZ = stepZ / substeps;
+        let collided = false;
+        for (let step = 0; step < substeps; step++) {
+          const nextX = activeVehicle.position.x + incrementX;
+          if (!vehicleCollidesAt(nextX, activeVehicle.position.z, yaw, activeVehicle)) activeVehicle.position.x = nextX;
+          else collided = true;
+          const nextZ = activeVehicle.position.z + incrementZ;
+          if (!vehicleCollidesAt(activeVehicle.position.x, nextZ, yaw, activeVehicle)) activeVehicle.position.z = nextZ;
+          else collided = true;
+        }
+        if (!collided) activeVehicle.rotation.y = yaw;
+        else state.speed *= 0.72;
+        worldAudio?.setEngine(state.speed, vehicleThrottle, true);
         avatar.root.position.copy(activeVehicle.position);
       }
       if (!activeVehicle) {
-        const targetSpeed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
+        worldAudio?.setEngine(0, 0, false);
+        const targetSpeed = (keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed) * (input.posture === "crouch" ? 0.62 : input.posture === "prone" ? 0.28 : 1);
         desiredCharacterVelocity.copy(move).multiplyScalar(moving ? targetSpeed : 0);
         // Smooth acceleration and braking make starts and stops feel less mechanical.
         const response = moving ? 13 : 19;
@@ -2350,7 +2410,17 @@ export default function WorldExperience() {
       avatar.head.rotation.z = characterMoving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
       // Keep the avatar and Rapier capsule grounded on imported terrain; apply
       // only a small additive step-bob instead of resetting the root to Y=0.
-      avatar.root.position.y = characterGroundY + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
+      if (input.jumpRequested) {
+        input.jumpRequested = false;
+        if (!activeVehicle && jumpHeight <= 0.001 && input.posture === "stand") jumpVelocity = 7.2;
+      }
+      if (jumpHeight > 0 || jumpVelocity > 0) {
+        jumpHeight = Math.max(0, jumpHeight + jumpVelocity * delta);
+        jumpVelocity -= 18 * delta;
+        if (jumpHeight === 0) jumpVelocity = 0;
+      }
+      avatar.root.scale.y = input.posture === "crouch" ? 0.72 : input.posture === "prone" ? 0.38 : 1;
+      avatar.root.position.y = characterGroundY + jumpHeight + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
 
       positionSaveAccumulator += delta;
       if (positionSaveAccumulator >= 0.75) {
@@ -2400,7 +2470,8 @@ export default function WorldExperience() {
         followTarget.position.z + Math.cos(cameraBehindYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-(activeVehicle ? 5.5 : 6.5) * delta));
-      lookTarget.set(followTarget.position.x, followTarget.position.y + (activeVehicle ? 1.25 : 1.5), followTarget.position.z);
+      const lookHeight = activeVehicle ? 1.25 : input.posture === "prone" ? 0.65 : input.posture === "crouch" ? 1.0 : 1.5;
+      lookTarget.set(followTarget.position.x, followTarget.position.y + lookHeight, followTarget.position.z);
       camera.lookAt(lookTarget);
 
       // The configured cycle duration controls sunrise, daylight, sunset and night.
@@ -2487,6 +2558,8 @@ export default function WorldExperience() {
           });
         }
       });
+      worldAudio?.dispose();
+      if (audioRef.current === worldAudio) audioRef.current = null;
       renderer.dispose();
       rendererRef.current = null;
       sunLightRef.current = null;cameraRef.current=null;
@@ -2529,6 +2602,7 @@ export default function WorldExperience() {
     { id: "world" as const, label: "World", detail: "Time and atmosphere" },
     { id: "character" as const, label: "Character", detail: "Choose your player model" },
     { id: "map" as const, label: "Map", detail: "World size and layout" },
+    { id: "audio" as const, label: "Audio", detail: "Engine and soundtrack" },
   ];
 
   return (
@@ -2581,6 +2655,7 @@ export default function WorldExperience() {
                         {section.id === "graphics" && <><rect x="3.5" y="4" width="17" height="13" rx="2" /><path d="M8 21h8m-4-4v4m-5-12h10m-10 3h6" /></>}
                         {section.id === "world" && <><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v8.5l5.5 3.2" /></>}
                         {section.id === "map" && <><path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5z" /><path d="M9 4v13.5m6-11v13.5" /></>}
+                        {section.id === "audio" && <><path d="M4 10v4m4-7v10m4-13v16m4-12v8m4-6v4" /></>}
                       </svg>
                     </span>
                     <span className="hidden min-w-0 sm:block">
@@ -2641,8 +2716,21 @@ export default function WorldExperience() {
                   <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Movement keys</p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/70">{["W","A","S","D","SHIFT"].map((key) => <kbd key={key} className="rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5">{key}</kbd>)}</div>
-                    <p className="mt-3 text-xs text-white/40">Hold Shift or the sprint button to run.</p>
+                    <p className="mt-3 text-xs text-white/40">Shift: sprint · Space: jump · C: crouch · Z: prone. Touch controls are available on mobile.</p>
                   </div>
+                </div>
+              )}
+              {settingsTab === "audio" && (
+                <div className="space-y-4">
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
+                    <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Background soundtrack</p><p className="mt-1 text-xs text-white/45">Original instrumental loops generated in-game</p></div><button type="button" aria-pressed={musicEnabled} onClick={() => { const next = !musicEnabled; setMusicEnabled(next); if (next) void audioRef.current?.resume().then(() => audioRef.current?.playTrack(musicTrack)); else audioRef.current?.stopMusic(); }} className={`rounded-full border px-3 py-2 text-xs font-medium ${musicEnabled ? "border-emerald-200/30 bg-emerald-300/15 text-emerald-100" : "border-white/15 bg-white/[0.06] text-white/65"}`}>{musicEnabled ? "Music on" : "Music off"}</button></div>
+                    <div className="mt-4 grid gap-2">
+                      {([{ id: "sunset-drive", name: "Sunset Drive", style: "Warm chill electronic" }, { id: "neon-coast", name: "Neon Coast", style: "Upbeat synthwave" }, { id: "open-road", name: "Open Road", style: "Laid-back ambient" }] as const).map((track) => <button key={track.id} type="button" onClick={() => { setMusicTrack(track.id); if (musicEnabled) void audioRef.current?.resume().then(() => audioRef.current?.playTrack(track.id)); }} className={`flex items-center justify-between rounded-[18px] border p-3 text-left ${musicTrack === track.id ? "border-white/40 bg-white/12" : "border-white/10 bg-black/10"}`}><span><span className="block text-sm font-medium">{track.name}</span><span className="mt-1 block text-[10px] text-white/40">{track.style}</span></span><span className="text-xs text-white/55">{musicTrack === track.id ? "Selected" : "Play"}</span></button>)}
+                    </div>
+                    <div className="mt-5 flex items-center justify-between text-xs"><span>Music volume</span><span className="tabular-nums text-white/60">{Math.round(musicVolume * 100)}%</span></div><input aria-label="Music volume" type="range" min="0" max="1" step=".05" value={musicVolume} onChange={(event) => setMusicVolume(Number(event.target.value))} className="mt-2 w-full accent-white" />
+                  </div>
+                  <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><div className="flex items-center justify-between text-sm"><span>Engine volume</span><span className="tabular-nums text-white/60">{Math.round(engineVolume * 100)}%</span></div><input aria-label="Engine volume" type="range" min="0" max="1" step=".05" value={engineVolume} onChange={(event) => setEngineVolume(Number(event.target.value))} className="mt-3 w-full accent-white" /></div>
+                  <p className="px-1 text-[10px] leading-relaxed text-white/35">Sound starts after your first touch or click because browsers require a user gesture before audio playback.</p>
                 </div>
               )}
               {settingsTab === "graphics" && (
@@ -2891,7 +2979,12 @@ export default function WorldExperience() {
           </section>
         </div>
       )}
-      <button type="button" aria-label={driving ? "Exit vehicle" : "Enter nearby vehicle"} onClick={() => { inputRef.current.vehicleAction = true; }}
+      <div className="fixed bottom-[11.5rem] right-5 z-20 flex flex-col gap-2 md:hidden">
+        <button type="button" aria-label="Jump" onPointerDown={(event) => { event.preventDefault(); void audioRef.current?.resume(); inputRef.current.jumpRequested = true; }} className="h-12 min-w-14 rounded-2xl border border-white/30 bg-black/40 px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95">JUMP</button>
+        <button type="button" aria-label="Toggle crouch" aria-pressed={posture === "crouch"} onClick={() => setPosture((value) => value === "crouch" ? "stand" : "crouch")} className={`h-12 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "crouch" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>CROUCH</button>
+        <button type="button" aria-label="Toggle prone" aria-pressed={posture === "prone"} onClick={() => setPosture((value) => value === "prone" ? "stand" : "prone")} className={`h-12 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "prone" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>PRONE</button>
+      </div>
+      <button type="button" aria-label={driving ? "Exit vehicle" : "Enter nearby vehicle"} onClick={() => { void audioRef.current?.resume(); inputRef.current.vehicleAction = true; }}
         className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/25 bg-black/40 px-5 py-3 text-xs font-semibold tracking-wide text-white shadow-lg backdrop-blur-xl transition active:scale-95">
         {driving ? "EXIT VEHICLE · E" : "ENTER VEHICLE · E"}
       </button>
