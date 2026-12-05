@@ -401,10 +401,21 @@ function createCar(scene: THREE.Scene, x: number, z: number, color: number, rota
     const indicator = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.055, 0.035, 2, 0.012), headlight);
     indicator.position.set(side * 0.94, 0.82, 2.13); group.add(indicator);
   }
-  group.userData.wheels = wheels;
-  group.userData.frontWheels = frontWheels;
-  group.position.set(x, 0, z); group.rotation.y = rotation; scene.add(group);
-  return group;
+  // Keep the render model separate from the transform used by the vehicle
+  // controller. Position and yaw are applied only to this outer root, so every
+  // body panel, light, wheel and trim piece follows the same vehicle transform.
+  const vehicleRoot = new THREE.Group();
+  vehicleRoot.name = "DriveableVehicleRoot";
+  group.name = "VehicleVisualModel";
+  group.position.set(0, 0, 0);
+  group.rotation.set(0, 0, 0);
+  vehicleRoot.add(group);
+  vehicleRoot.userData.wheels = wheels;
+  vehicleRoot.userData.frontWheels = frontWheels;
+  vehicleRoot.position.set(x, 0, z);
+  vehicleRoot.rotation.y = rotation;
+  scene.add(vehicleRoot);
+  return vehicleRoot;
 }
 function createAvatar(scene: THREE.Scene) {
  const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xa96f52,roughness:.82}),skinLight=new THREE.MeshStandardMaterial({color:0xc58a6b,roughness:.8}),tee=new THREE.MeshStandardMaterial({color:0x477b83,roughness:.94}),teeDark=new THREE.MeshStandardMaterial({color:0x345f68,roughness:.94}),jeans=new THREE.MeshStandardMaterial({color:0x293e59,roughness:.96}),seam=new THREE.MeshStandardMaterial({color:0x52677d,roughness:.96}),shoes=new THREE.MeshStandardMaterial({color:0xe3dfd5,roughness:.92}),sole=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.95}),hair=new THREE.MeshStandardMaterial({color:0x211a17,roughness:.96}),eyes=new THREE.MeshStandardMaterial({color:0x211713}),gear=new THREE.MeshStandardMaterial({color:0x252f36,roughness:.9}),gearTrim=new THREE.MeshStandardMaterial({color:0x68747a,roughness:.72,metalness:.18}),accent=new THREE.MeshStandardMaterial({color:0xc18a55,roughness:.68}),fabric=new THREE.MeshStandardMaterial({color:0x3d6870,roughness:.96});
