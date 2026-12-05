@@ -27,10 +27,6 @@ export type RapierVehiclePhysics = {
   dispose: () => void;
 };
 
-/**
- * A lightweight rigid-body vehicle layer. Static world geometry is shared by
- * all vehicle bodies; only the currently driven vehicle receives propulsion.
- */
 export async function createRapierVehiclePhysics(
   buildingColliders: THREE.Box3[],
   treeColliders: THREE.Box3[],
@@ -39,10 +35,9 @@ export async function createRapierVehiclePhysics(
   await RAPIER.init();
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  world.timestep = 1 / 60;
+  const fixedStep = 1 / 60;
+  world.timestep = fixedStep;
 
-  // A ground collider prevents the dynamic vehicles from falling through the
-  // visual ground plane. Its top surface is aligned with y = 0.
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(310, 0.12, 310)
       .setTranslation(0, -0.12, 0)
@@ -67,10 +62,7 @@ export async function createRapierVehiclePhysics(
   treeColliders.forEach(addStaticBox);
 
   const bodies = new Map<string, RAPIER.RigidBody>();
-  const colliders = new Map<string, RAPIER.Collider>();
-
   vehicles.forEach((vehicle) => {
-    const halfHeight = 0.36;
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed()
         .setTranslation(vehicle.x, 0.72, vehicle.z)
@@ -80,25 +72,22 @@ export async function createRapierVehiclePhysics(
           z: 0,
           w: Math.cos(vehicle.rotation / 2),
         })
-        .setLinearDamping(0.18)
-        .setAngularDamping(3.2)
+        .setLinearDamping(0.08)
+        .setAngularDamping(1.8)
         .setCanSleep(false)
         .enabledRotations(false, true, false),
     );
-    const collider = world.createCollider(
-      RAPIER.ColliderDesc.cuboid(1.05, halfHeight, 2.16)
+    world.createCollider(
+      RAPIER.ColliderDesc.cuboid(1.05, 0.36, 2.16)
         .setDensity(100)
         .setFriction(0.9)
         .setRestitution(0.02),
       body,
     );
     bodies.set(vehicle.id, body);
-    colliders.set(vehicle.id, collider);
   });
 
   let accumulator = 0;
-  const fixedStep = 1 / 60;
-  const maxSubsteps = 4;
   let currentActiveVehicleId: string | null = null;
 
   const getTransform = (id: string): VehicleTransform | null => {
@@ -109,19 +98,19 @@ export async function createRapierVehiclePhysics(
     const forwardX = 2 * (rotation.x * rotation.z + rotation.w * rotation.y);
     const forwardZ = 1 - 2 * (rotation.x * rotation.x + rotation.y * rotation.y);
     const velocity = body.linvel();
-    const speed = velocity.x * forwardX + velocity.z * forwardZ;
     return {
       x: position.x,
       z: position.z,
       y: position.y,
       rotation: Math.atan2(forwardX, forwardZ),
-      speed,
+      speed: velocity.x * forwardX + velocity.z * forwardZ,
     };
   };
 
   return {
     step(delta, activeVehicleId, input) {
       const dt = Math.min(Math.max(delta, 0), 0.1);
+
       if (activeVehicleId !== currentActiveVehicleId) {
         if (currentActiveVehicleId) {
           const previousBody = bodies.get(currentActiveVehicleId);
@@ -130,119 +119,86 @@ export async function createRapierVehiclePhysics(
           previousBody?.setBodyType(RAPIER.RigidBodyType.Fixed, true);
         }
         if (activeVehicleId) {
-          bodies.get(activeVehicleId)?.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+          const nextBody = bodies.get(activeVehicleId);
+          nextBody?.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+          nextBody?.wakeUp();
         }
         currentActiveVehicleId = activeVehicleId;
       }
-      const activeBody = activeVehicleId ? bodies.get(activeVehicleId) : undefined;
 
+      const activeBody = activeVehicleId ? bodies.get(activeVehicleId) : undefined;
       if (activeBody) {
         const rotation = activeBody.rotation();
-        const bodyPosition = activeBody.translation();
         const forwardX = 2 * (rotation.x * rotation.z + rotation.w * rotation.y);
         const forwardZ = 1 - 2 * (rotation.x * rotation.x + rotation.y * rotation.y);
         const rightX = forwardZ;
         const rightZ = -forwardX;
-
-        const mass = Math.max(1, activeBody.mass());
-        const initialVelocity = activeBody.linvel();
-
-        // Four downward wheel rays provide spring support for the active chassis.
-        const wheelMounts = [
-          [-0.82, -1.34], [0.82, -1.34],
-          [-0.82, 1.34], [0.82, 1.34],
-        ] as const;
-        const wheelRadius = 0.39;
-        const suspensionRestLength = 0.30;
-        const suspensionStiffness = 18000;
-        const suspensionDamping = 2800;
-        const maxSuspensionForce = mass * 9.81 * 1.35 / wheelMounts.length;
-        let suspensionForce = 0;
-        wheelMounts.forEach(([localX, localZ]) => {
-          const origin = {
-            x: bodyPosition.x + rightX * localX + forwardX * localZ,
-            y: bodyPosition.y - 0.12,
-            z: bodyPosition.z + rightZ * localX + forwardZ * localZ,
-          };
-          const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
-          const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, activeBody);
-          if (!hit) return;
-          const springLength = hit.toi - wheelRadius;
-          if (springLength < 0 || springLength > suspensionRestLength + 0.12) return;
-          const compression = suspensionRestLength - springLength;
-          const dampingForce = -initialVelocity.y * suspensionDamping;
-          suspensionForce += THREE.MathUtils.clamp(
-            compression * suspensionStiffness + dampingForce,
-            0,
-            maxSuspensionForce,
-          );
-        });
-        if (suspensionForce > 0) {
-          activeBody.applyImpulse({ x: 0, y: suspensionForce * dt, z: 0 }, true);
-        }
-        const initialForwardSpeed = initialVelocity.x * forwardX + initialVelocity.z * forwardZ;
-        const braking = input.throttle !== 0 && Math.sign(input.throttle) !== Math.sign(initialForwardSpeed || input.throttle);
-        const drag = braking
-          ? Math.exp(-3.8 * dt)
-          : input.throttle === 0
-            ? Math.exp(-1.15 * dt)
-            : Math.exp(-0.12 * dt);
-        activeBody.setLinvel({
-          x: initialVelocity.x * drag,
-          y: initialVelocity.y,
-          z: initialVelocity.z * drag,
-        }, true);
-
         const velocity = activeBody.linvel();
         const forwardSpeed = velocity.x * forwardX + velocity.z * forwardZ;
         const lateralSpeed = velocity.x * rightX + velocity.z * rightZ;
+        const throttle = THREE.MathUtils.clamp(input.throttle, -1, 1);
+        const steering = THREE.MathUtils.clamp(input.steering, -1, 1);
 
-        // Limit forward and reverse speed while retaining impulse-based
-        // acceleration and momentum.
-        const atForwardLimit = forwardSpeed >= 27.5 && input.throttle > 0;
-        const atReverseLimit = forwardSpeed <= -8 && input.throttle < 0;
-        if (!atForwardLimit && !atReverseLimit) {
-          activeBody.applyImpulse({
-            x: forwardX * input.throttle * 23 * mass * dt,
-            y: 0,
-            z: forwardZ * input.throttle * 23 * mass * dt,
-          }, true);
-        }
+        // Drive toward a speed target instead of relying on impulses alone.
+        // This remains responsive on touch devices and at low frame rates.
+        const maxForwardSpeed = 27.5;
+        const maxReverseSpeed = 8;
+        const targetSpeed = throttle >= 0
+          ? throttle * maxForwardSpeed
+          : throttle * maxReverseSpeed;
+        const acceleration = throttle === 0 ? 5.5 : 12.5;
+        const nextSpeed = THREE.MathUtils.damp(forwardSpeed, targetSpeed, acceleration, dt);
 
-        // Tire grip removes sideways velocity without abruptly resetting the
-        // complete velocity vector, giving the car a controllable arcade feel.
-        // Strong grip at low speed keeps parking predictable; slightly less
-        // grip at highway speed avoids an unnaturally locked lateral response.
-        const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 27.5, 0, 1);
-        const gripRate = THREE.MathUtils.lerp(8.5, 5.2, speedRatio);
-        const grip = Math.min(1, gripRate * dt);
-        activeBody.applyImpulse({
-          x: -rightX * lateralSpeed * mass * grip,
-          y: 0,
-          z: -rightZ * lateralSpeed * mass * grip,
+        // Steering is available at parking speed, then becomes calmer as speed rises.
+        const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / maxForwardSpeed, 0, 1);
+        const steeringRate = steering
+          * THREE.MathUtils.lerp(1.65, 0.72, speedRatio)
+          * Math.sign(forwardSpeed || 1);
+        activeBody.setAngvel({ x: 0, y: steeringRate, z: 0 }, true);
+
+        // Remove sideways drift progressively while preserving forward momentum.
+        const lateralGrip = Math.min(1, THREE.MathUtils.lerp(9, 5.5, speedRatio) * dt);
+        const correctedLateral = lateralSpeed * (1 - lateralGrip);
+        activeBody.setLinvel({
+          x: forwardX * nextSpeed + rightX * correctedLateral,
+          y: velocity.y,
+          z: forwardZ * nextSpeed + rightZ * correctedLateral,
         }, true);
 
-        // Quick steering at parking speeds, progressively calmer at speed.
-        const speedFactor = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / 2.2, 0, 1);
-        const maxSteeringRate = THREE.MathUtils.lerp(1.55, 0.78, speedRatio);
-        const steeringRate = input.steering * speedFactor * Math.sign(forwardSpeed || 1) * maxSteeringRate;
-        activeBody.setAngvel({ x: 0, y: steeringRate, z: 0 }, true);
+        // Keep the chassis supported by the road using four independent wheel rays.
+        const mounts = [
+          [-0.82, -1.34], [0.82, -1.34],
+          [-0.82, 1.34], [0.82, 1.34],
+        ] as const;
+        let support = 0;
+        mounts.forEach(([localX, localZ]) => {
+          const origin = {
+            x: activeBody.translation().x + rightX * localX + forwardX * localZ,
+            y: activeBody.translation().y - 0.12,
+            z: activeBody.translation().z + rightZ * localX + forwardZ * localZ,
+          };
+          const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
+          const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, activeBody);
+          if (hit && hit.toi > 0.39 && hit.toi < 0.95) support += 1;
+        });
+        if (support > 0 && velocity.y < 0) {
+          activeBody.applyImpulse({ x: 0, y: Math.min(velocity.y * -activeBody.mass() * 0.18, activeBody.mass() * 0.12), z: 0 }, true);
+        }
       }
 
-      accumulator = Math.min(accumulator + dt, fixedStep * maxSubsteps);
+      accumulator = Math.min(accumulator + dt, fixedStep * 5);
       let substeps = 0;
-      while (accumulator >= fixedStep && substeps < maxSubsteps) {
+      while (accumulator >= fixedStep && substeps < 5) {
         world.timestep = fixedStep;
         world.step();
         accumulator -= fixedStep;
-        substeps++;
+        substeps += 1;
       }
     },
     getTransform,
     dispose() {
       world.free();
       bodies.clear();
-      colliders.clear();
     },
   };
 }
