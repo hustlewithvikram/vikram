@@ -441,6 +441,7 @@ export default function WorldExperience() {
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
   const [driving, setDriving] = useState(false);
+  const [cityLoading, setCityLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
@@ -539,6 +540,7 @@ export default function WorldExperience() {
     let proceduralCityObjects: THREE.Object3D[] = [];
     let cityAssetRoot: THREE.Group | null = null;
     let cityGroundMesh: THREE.Mesh | null = null;
+    let lastValidCityGroundHeight: number | null = null;
     let cityAssetLoaded = false;
     let worldDisposed = false;
     let primaryDriveableCar: THREE.Group | null = null;
@@ -559,12 +561,19 @@ export default function WorldExperience() {
       cityGroundRaycaster.near = 0;
       cityGroundRaycaster.far = 240;
       const hits = cityGroundRaycaster.intersectObject(cityGroundMesh, false);
-      return hits.length ? hits[0].point.y : 0;
+      const groundY = hits.find((hit) => Number.isFinite(hit.point.y))?.point.y;
+      if (groundY !== undefined) {
+        lastValidCityGroundHeight = groundY;
+        return groundY;
+      }
+      // Never snap the player to world Y=0 just because a terrain probe lands
+      // on a mesh seam or a small hole. Hold the last confirmed surface height.
+      return lastValidCityGroundHeight ?? 0;
     };
     let resolveCityAssetReady!: () => void;
     const cityAssetReady = new Promise<void>((resolve) => { resolveCityAssetReady = resolve; });
     const activateCityAsset = () => {
-      if (!cityAssetRoot || proceduralCityObjects.length === 0) return;
+      if (!cityAssetRoot) return;
       proceduralCityObjects.forEach((object) => { object.visible = false; });
       if (primaryDriveableCar) {
         primaryDriveableCar.visible = true;
@@ -632,11 +641,14 @@ export default function WorldExperience() {
         cityAssetRoot = root;
         cityAssetLoaded = true;
         activateCityAsset();
+        setCityLoading(false);
         resolveCityAssetReady();
       },
       undefined,
       (error) => {
-        console.warn("San Francisco city asset failed to load; keeping the procedural fallback.", error);
+        console.warn("San Francisco city asset failed to load; restoring the procedural fallback.", error);
+        proceduralCityObjects.forEach((object) => { object.visible = true; });
+        setCityLoading(false);
         resolveCityAssetReady();
       },
     );
@@ -1520,7 +1532,9 @@ export default function WorldExperience() {
 
     // Snapshot only the generated city layer; lighting, sky and the player stay separate.
     proceduralCityObjects = scene.children.slice(proceduralCityStartIndex);
-    activateCityAsset();
+    // Keep the procedural environment as an error fallback, but do not flash it
+    // while the authored city GLB is downloading and initializing.
+    proceduralCityObjects.forEach((object) => { object.visible = false; });
 
     const avatar = createAvatar(scene);
     avatar.root.position.set(0, 0, 8);
@@ -1594,6 +1608,8 @@ export default function WorldExperience() {
           }
         }
         const startGroundY = cityAssetLoaded ? getCityGroundHeight(avatar.root.position.x, avatar.root.position.z) : avatar.root.position.y;
+        lastValidCityGroundHeight = cityAssetLoaded ? startGroundY : lastValidCityGroundHeight;
+        characterGroundY = startGroundY;
         avatar.root.position.y = startGroundY;
         return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z, startGroundY);
       })
@@ -2307,6 +2323,15 @@ export default function WorldExperience() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-[#171d25]">
       <div ref={mountRef} className="absolute inset-0 touch-none" aria-label="Free-roam 3D city" />
+      {cityLoading && (
+        <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center bg-[#111820]/55 backdrop-blur-[2px]" role="status" aria-live="polite">
+          <div className="flex min-w-[190px] flex-col items-center gap-4 rounded-[28px] border border-white/15 bg-[#172029]/85 px-8 py-7 text-white shadow-[0_18px_70px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+            <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
+            <span className="text-sm font-semibold tracking-wide">Loading city</span>
+            <span className="text-[11px] text-white/45">Preparing the world…</span>
+          </div>
+        </div>
+      )}
       <div className="pointer-events-none fixed bottom-12 left-6 z-10 h-[128px] w-[128px] rounded-full border border-white/30 bg-black/20 shadow-[0_8px_32px_rgba(0,0,0,0.28)] backdrop-blur-md md:hidden">
         <div className="absolute inset-[13px] rounded-full border border-white/15" />
         <div className="absolute left-1/2 top-1/2 h-[54px] w-[54px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/70 bg-white/60 shadow-lg"
