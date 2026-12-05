@@ -1945,13 +1945,15 @@ export default function WorldExperience() {
         const response = moving ? 13 : 19;
         characterVelocity.x = THREE.MathUtils.damp(characterVelocity.x, desiredCharacterVelocity.x, response, delta);
         characterVelocity.z = THREE.MathUtils.damp(characterVelocity.z, desiredCharacterVelocity.z, response, delta);
+        const startX = avatar.root.position.x;
+        const startZ = avatar.root.position.z;
         nextPosition.copy(avatar.root.position).addScaledVector(characterVelocity, delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
         if (rapierCharacterPhysics) {
           const resolved = rapierCharacterPhysics.move(
-            avatar.root.position.x, avatar.root.position.z,
-            nextPosition.x - avatar.root.position.x, nextPosition.z - avatar.root.position.z,
+            startX, startZ,
+            nextPosition.x - startX, nextPosition.z - startZ,
           );
           if (!collidesWithVehicleAt(resolved.x, resolved.y)) {
             avatar.root.position.x = resolved.x;
@@ -1967,7 +1969,12 @@ export default function WorldExperience() {
         if (forwardInput > 0.04) {
           avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, input.cameraYaw, 14, delta);
         }
-        walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
+        const actualDelta = Math.max(delta, 0.0001);
+        characterVelocity.set(
+          (avatar.root.position.x - startX) / actualDelta,
+          0,
+          (avatar.root.position.z - startZ) / actualDelta,
+        );
       } else {
         characterVelocity.set(0, 0, 0);
       }
@@ -1983,20 +1990,22 @@ export default function WorldExperience() {
       if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
 
       const characterSpeed = Math.hypot(characterVelocity.x, characterVelocity.z);
+      const sprintingNow = keys.shift || input.sprinting;
       const characterMoving = !activeVehicle && characterSpeed > 0.18;
+      if (characterMoving) walkPhase += delta * characterSpeed * (sprintingNow ? 1.55 : 1.35);
       const stride = characterMoving ? Math.sin(walkPhase) : 0;
       const oppositeStride = characterMoving ? Math.sin(walkPhase + Math.PI) : 0;
       avatar.legPivots[0].rotation.x = characterMoving ? stride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
       avatar.legPivots[1].rotation.x = characterMoving ? oppositeStride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
-      avatar.kneePivots[0].rotation.x = characterMoving ? Math.max(0, -stride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[0].rotation.x, 0, 8, delta);
-      avatar.kneePivots[1].rotation.x = characterMoving ? Math.max(0, -oppositeStride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[1].rotation.x, 0, 8, delta);
-      avatar.armPivots[0].rotation.x = characterMoving ? oppositeStride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
-      avatar.armPivots[1].rotation.x = characterMoving ? stride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
+      avatar.kneePivots[0].rotation.x = characterMoving ? Math.max(0, -stride) * (sprintingNow ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[0].rotation.x, 0, 8, delta);
+      avatar.kneePivots[1].rotation.x = characterMoving ? Math.max(0, -oppositeStride) * (sprintingNow ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[1].rotation.x, 0, 8, delta);
+      avatar.armPivots[0].rotation.x = characterMoving ? oppositeStride * (sprintingNow ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
+      avatar.armPivots[1].rotation.x = characterMoving ? stride * (sprintingNow ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
       avatar.forearmPivots[0].rotation.x = characterMoving ? -0.18 - Math.max(0, stride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[0].rotation.x, 0, 8, delta);
       avatar.forearmPivots[1].rotation.x = characterMoving ? -0.18 - Math.max(0, oppositeStride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[1].rotation.x, 0, 8, delta);
-      avatar.torso.rotation.x = characterMoving ? (input.sprinting ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
+      avatar.torso.rotation.x = characterMoving ? (sprintingNow ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
       avatar.head.rotation.z = characterMoving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
-      avatar.root.position.y = characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
+      avatar.root.position.y = characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0;
 
       const followTarget = activeVehicle ?? avatar.root;
       // Keep the camera behind the direction of travel. Reverse driving places
