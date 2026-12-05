@@ -1431,8 +1431,6 @@ export default function WorldExperience() {
       if (bucket) bucket.push(collider);
       else staticObstacleBuckets.set(key, [collider]);
     }
-    const vehicleIds = new Map<THREE.Group, string>();
-    allCars.forEach((car, index) => vehicleIds.set(car, "vehicle-" + index));
     let rapierCharacterPhysics: RapierCharacterPhysics | null = null;
     let characterPhysicsDisposed = false;
     // Initialize after all static building and tree colliders have been generated.
@@ -1856,7 +1854,7 @@ export default function WorldExperience() {
         const vehicleSteering = -sideInput;
         // Keep the proven arcade controller active while the Rapier vehicle
         // simulation is tuned and validated independently.
-          state.speed += vehicleThrottle * 22 * delta;
+        state.speed += vehicleThrottle * 22 * delta;
           state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.999, delta * 60);
           state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
           const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
