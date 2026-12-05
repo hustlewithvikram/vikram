@@ -1,4 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import { initializeRapier } from "./RapierRuntime";
 import * as THREE from "three";
 
 export type RapierCharacterPhysics = {
@@ -16,7 +17,7 @@ export async function createRapierCharacterPhysics(
   startX: number,
   startZ: number,
 ): Promise<RapierCharacterPhysics> {
-  await RAPIER.init();
+  await initializeRapier();
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = 1 / 60;
