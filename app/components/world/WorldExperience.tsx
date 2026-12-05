@@ -533,8 +533,11 @@ export default function WorldExperience() {
     const isMobile = window.matchMedia("(max-width: 699px)").matches;
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", depth: true, stencil: false });
     rendererRef.current = renderer;
-    pixelRatioCapRef.current = isMobile ? 2.5 : 3.0;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, adaptivePixelRatioRef.current));
+    pixelRatioCapRef.current = isMobile ? 2.75 : 3.5;
+    // Start at the best native resolution available; the adaptive controller only
+    // lowers it when frame timing proves the device needs more headroom.
+    adaptivePixelRatioRef.current = Math.min(window.devicePixelRatio || 1, pixelRatioCapRef.current);
+    renderer.setPixelRatio(adaptivePixelRatioRef.current);
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -847,6 +850,52 @@ export default function WorldExperience() {
     dashXInstances.instanceMatrix.needsUpdate = true;
     dashZInstances.instanceMatrix.needsUpdate = true;
     scene.add(dashXInstances, dashZInstances);
+
+    // Add dashed white lane separators inside each straight road run. Every
+    // marking is generated from the same roadCenters/roadRanges as the asphalt,
+    // so it stays parallel, centred and stops cleanly before every junction.
+    const laneDashCapacity = roadCenters.length * 2 * 52;
+    const laneDashMaterial = new THREE.MeshStandardMaterial({
+      color: 0xe3e5df,
+      roughness: 0.86,
+      emissive: 0x252a28,
+      emissiveIntensity: 0.045,
+    });
+    const laneDashAlongZ = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.13, 0.028, 2.65), laneDashMaterial, laneDashCapacity,
+    );
+    const laneDashAlongX = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.65, 0.028, 0.13), laneDashMaterial, laneDashCapacity,
+    );
+    const laneDashDummy = new THREE.Object3D();
+    let laneDashCount = 0;
+    for (const center of roadCenters) {
+      for (const [from, to] of roadRanges) {
+        for (let distance = from + 5.5; distance < to - 3.5; distance += 11.5) {
+          for (const side of [-1, 1]) {
+            laneDashDummy.position.set(center + side * 3.72, 0.038, distance + 1.325);
+            laneDashDummy.rotation.set(0, 0, 0);
+            laneDashDummy.scale.set(1, 1, 1);
+            laneDashDummy.updateMatrix();
+            laneDashAlongZ.setMatrixAt(laneDashCount, laneDashDummy.matrix);
+            laneDashDummy.position.set(distance + 1.325, 0.038, center + side * 3.72);
+            laneDashDummy.updateMatrix();
+            laneDashAlongX.setMatrixAt(laneDashCount, laneDashDummy.matrix);
+            laneDashCount++;
+          }
+        }
+      }
+    }
+    laneDashAlongZ.count = laneDashCount;
+    laneDashAlongX.count = laneDashCount;
+    for (const mesh of [laneDashAlongZ, laneDashAlongX]) {
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+    }
+    scene.add(laneDashAlongZ, laneDashAlongX);
 
     const buildingPalette = [
       { color: 0xc7b39a, roughness: 0.82, metalness: 0.025 },
@@ -1392,7 +1441,7 @@ export default function WorldExperience() {
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
-          crosswalkAcrossZ.setMatrixAt(crossZCount++, crossDummy.matrix);
+          crosswalkAcrossX.setMatrixAt(crossZCount++, crossDummy.matrix);
         }
         crossDummy.position.set(cx, 0.047, cz + approach * 8.35);
         crossDummy.updateMatrix();
@@ -1406,7 +1455,7 @@ export default function WorldExperience() {
           crossDummy.rotation.set(0, 0, 0);
           crossDummy.scale.set(1, 1, 1);
           crossDummy.updateMatrix();
-          crosswalkAcrossX.setMatrixAt(crossXCount++, crossDummy.matrix);
+          crosswalkAcrossZ.setMatrixAt(crossXCount++, crossDummy.matrix);
         }
         crossDummy.position.set(cx + approach * 8.35, 0.047, cz);
         crossDummy.updateMatrix();
