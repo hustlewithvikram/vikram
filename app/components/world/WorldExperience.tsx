@@ -586,12 +586,12 @@ export default function WorldExperience() {
         // with the existing spawn at the center of the authored street network.
         root.position.set(0, -6.5, 0);
         root.updateMatrixWorld(true);
+        const parkedCarMeshes: THREE.Mesh[] = [];
         root.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
           const name = object.name;
           const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
           const isParkedCar = /Parked_Car/.test(name);
-          const isObstacle = /Tree|Palm|Traffic_Signal|Street_Lamp|Gas_Lamp|Garden_Bush/.test(name);
           if (name === "Streets_And_Ground") {
             cityGroundMesh = object;
             // Terrain triangles in this asset are not consistently wound. Keep
@@ -604,25 +604,29 @@ export default function WorldExperience() {
           object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
           object.receiveShadow = !isMobile;
           if (isParkedCar) {
-            // Give each authored parked-car mesh its own vehicle root while
-            // preserving its exact world transform and model geometry.
-            const worldPosition = object.getWorldPosition(new THREE.Vector3());
-            const worldQuaternion = object.getWorldQuaternion(new THREE.Quaternion());
-            const worldScale = object.getWorldScale(new THREE.Vector3());
-            const vehicle = new THREE.Group();
-            vehicle.name = `Driveable_${name}_${importedDriveableCars.length + 1}`;
-            vehicle.position.copy(worldPosition);
-            vehicle.quaternion.copy(worldQuaternion);
-            vehicle.scale.copy(worldScale);
-            scene.add(vehicle);
-            vehicle.attach(object);
-            importedDriveableCars.push(vehicle);
+            // Defer reparenting until traversal finishes so no sibling meshes are skipped.
+            parkedCarMeshes.push(object);
           } else if (name !== "Streets_And_Ground" && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
             // Static mesh bounds cover buildings plus authored street furniture,
             // bridge structures, barriers and other solid environment geometry.
             const bounds = new THREE.Box3().setFromObject(object);
             if (!bounds.isEmpty()) (isBuilding ? cityBuildingColliders : cityObstacleColliders).push(bounds);
           }
+        });
+        // Wrap each parked-car mesh only after traversal, preserving its authored
+        // world transform and leaving the rest of the imported scene untouched.
+        parkedCarMeshes.forEach((mesh) => {
+          const worldPosition = mesh.getWorldPosition(new THREE.Vector3());
+          const worldQuaternion = mesh.getWorldQuaternion(new THREE.Quaternion());
+          const worldScale = mesh.getWorldScale(new THREE.Vector3());
+          const vehicle = new THREE.Group();
+          vehicle.name = `Driveable_${mesh.name}_${importedDriveableCars.length + 1}`;
+          vehicle.position.copy(worldPosition);
+          vehicle.quaternion.copy(worldQuaternion);
+          vehicle.scale.copy(worldScale);
+          scene.add(vehicle);
+          vehicle.attach(mesh);
+          importedDriveableCars.push(vehicle);
         });
         scene.add(root);
         cityAssetRoot = root;
