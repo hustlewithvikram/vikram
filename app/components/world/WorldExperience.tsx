@@ -2347,10 +2347,17 @@ export default function WorldExperience() {
           avatar.root.position.y = characterGroundY;
           // Keep the inactive player capsule aligned while the character is driving.
           rapierCharacterPhysics?.setGroundHeight(characterGroundY);
-        } else if (!rapierCharacterPhysics) {
-          // Raycast grounding is only a fallback when Rapier WASM is unavailable.
-          characterGroundY = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
-          avatar.root.position.y = characterGroundY;
+        } else {
+          // Ground contact from the rendered terrain is the final authority for
+          // the visible player's feet. Rapier resolves horizontal capsule motion;
+          // this vertical correction prevents any missed/invalid trimesh contact
+          // from letting the character sink below a hill or slope.
+          const sampledGroundY = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
+          characterGroundY = sampledGroundY;
+          avatar.root.position.y = sampledGroundY;
+          // Re-sync the Rapier capsule after grounding so its next movement starts
+          // from the corrected height instead of accumulating vertical drift.
+          rapierCharacterPhysics?.setGroundHeight(sampledGroundY);
         }
       } else {
         characterGroundY = avatar.root.position.y;
