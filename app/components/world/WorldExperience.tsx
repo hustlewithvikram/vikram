@@ -2670,11 +2670,13 @@ export default function WorldExperience() {
                           return <circle key={`park-bench-${i}`} cx={cityMapX(22 + Math.cos(angle) * 15)} cy={cityMapY(-22 + Math.sin(angle) * 15)} r=".85" fill="#d0b18a" stroke="#4b4940" strokeWidth=".35" />;
                         })}
                         {/* Streetlights are plotted at the same 11-by-11 positions as the 3D instanced lights. */}
-                        {Array.from({ length: 11 }, (_, row) => Array.from({ length: 11 }, (_, column) => {
-                          const x = (row - 5) * 44 + (column % 2 === 0 ? -11.2 : 11.2);
-                          const z = -220 + column * 44;
-                          return <circle key={`streetlight-${row}-${column}`} cx={cityMapX(x)} cy={cityMapY(z)} r=".65" fill="#f3d18a" stroke="#4e4840" strokeWidth=".25" />;
-                        }))}                        {Array.from({ length: 65 }, (_, i) => <g key={`trees-${i}`}>
+                        {Array.from({ length: 11 }, (_, row) => Array.from({ length: 11 }, (_, column) =>
+                          [-1, 1].map((side) => {
+                            const x = (row - 5) * 44 + side * 11.2;
+                            const z = -220 + column * 44;
+                            return <circle key={`streetlight-${row}-${column}-${side}`} cx={cityMapX(x)} cy={cityMapY(z)} r=".65" fill="#f3d18a" stroke="#4e4840" strokeWidth=".25" />;
+                          })
+                        ))}                        {Array.from({ length: 65 }, (_, i) => <g key={`trees-${i}`}>
                           <circle cx={cityMapX(-290 + i * 9)} cy={cityMapY(-242)} r="1.7" fill="#315c3b" stroke="#89a36e" strokeWidth=".35" />
                         </g>)}
 
