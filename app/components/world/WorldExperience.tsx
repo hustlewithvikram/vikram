@@ -561,7 +561,8 @@ export default function WorldExperience() {
       proceduralCityObjects.forEach((object) => { object.visible = false; });
       if (primaryDriveableCar) {
         primaryDriveableCar.visible = true;
-        primaryDriveableCar.position.y = getCityGroundHeight(primaryDriveableCar.position.x, primaryDriveableCar.position.z);
+        primaryDriveableCar.position.set(0, getCityGroundHeight(0, 0), 0);
+        primaryDriveableCar.rotation.y = 0;
       }
       cityAssetRoot.visible = true;
     };
@@ -2397,7 +2398,7 @@ export default function WorldExperience() {
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">GLB</p><p className="mt-1 text-[11px] text-white/45">authored street layout</p></div>
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">55</p><p className="mt-1 text-[11px] text-white/45">source mesh assets</p></div>
                   </div>
-                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">The imported San Francisco Hill District spans approximately 280 × 470 world units. The authored street-and-ground mesh defines a 280 × 280 playable core. “San Francisco Hill District” by vinish.dev, licensed under CC BY 4.0. Source: https://vinish.dev/free-3d-models/</div>
+                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">The imported San Francisco Hill District spans approximately 280 × 470 world units. The authored street-and-ground mesh defines a 280 × 280 playable core. “San Francisco Hill District” by <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer" className="underline underline-offset-2">vinish.dev</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline underline-offset-2">CC BY 4.0</a>.</div>
                 </div>
               )}
               {settingsTab === "world" && <div className="space-y-4">
