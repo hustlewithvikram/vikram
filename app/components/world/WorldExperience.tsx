@@ -2314,7 +2314,12 @@ export default function WorldExperience() {
         state.speed *= Math.pow(vehicleThrottle === 0 ? 0.994 : 0.9998, delta * 60);
         state.speed = THREE.MathUtils.clamp(state.speed, -12, 34);
         const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
-        const yaw = activeVehicle.rotation.y + vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
+        const currentYaw = activeVehicle.rotation.y;
+        const proposedYaw = currentYaw + vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
+        // Do not rotate the vehicle's body into a wall or fixed prop while stationary.
+        const yaw = vehicleCollidesAt(activeVehicle.position.x, activeVehicle.position.z, proposedYaw, activeVehicle)
+          ? currentYaw
+          : proposedYaw;
         const stepX = Math.sin(yaw) * state.speed * delta;
         const stepZ = Math.cos(yaw) * state.speed * delta;
         const substeps = Math.max(1, Math.ceil(Math.hypot(stepX, stepZ) / 0.42));
