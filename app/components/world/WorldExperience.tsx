@@ -491,7 +491,7 @@ export default function WorldExperience() {
     mapVisibleRef.current = settingsOpen && settingsTab === "map";
   }, [settingsOpen, settingsTab]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [posture, setPosture] = useState<"stand" | "crouch" | "prone">("stand");
+  const [posture, setPosture] = useState<"stand" | "sit" | "crouch" | "prone">("stand");
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [musicTrack, setMusicTrack] = useState<WorldMusicTrack>("sunset-drive");
   const [musicVolume, setMusicVolume] = useState(0.8);
@@ -533,7 +533,7 @@ export default function WorldExperience() {
     sprinting: false,
     vehicleAction: false,
     jumpRequested: false,
-    posture: "stand" as "stand" | "crouch" | "prone",
+    posture: "stand" as "stand" | "sit" | "crouch" | "prone",
     lastForwardTap: 0,
     doubleTapSprint: false,
     lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects,
@@ -1821,7 +1821,7 @@ export default function WorldExperience() {
         ArrowUp: "arrowup", ArrowDown: "arrowdown",
         ArrowLeft: "arrowleft", ArrowRight: "arrowright",
         ShiftLeft: "shift", ShiftRight: "shift", Space: " ",
-        KeyE: "e", KeyC: "c", KeyZ: "z",
+        KeyE: "e", KeyC: "c", KeyZ: "z", KeyX: "x",
       };
       return codeMap[event.code] ?? event.key.toLowerCase();
     };
@@ -1844,6 +1844,7 @@ export default function WorldExperience() {
       if (key === " " && !event.repeat) inputRef.current.jumpRequested = true;
       if (key === "c" && !event.repeat) setPosture((current) => current === "crouch" ? "stand" : "crouch");
       if (key === "z" && !event.repeat) setPosture((current) => current === "prone" ? "stand" : "prone");
+      if (key === "x" && !event.repeat) setPosture((current) => current === "sit" ? "stand" : "sit");
       if (key === "e" && !event.repeat) {
         event.preventDefault();
         inputRef.current.vehicleAction = true;
@@ -2092,7 +2093,7 @@ export default function WorldExperience() {
       const sideInput = THREE.MathUtils.clamp(keySide + input.joystickX, -1, 1);
       const moving = Math.abs(forwardInput) > 0.04 || Math.abs(sideInput) > 0.04;
       const collidesWithVehicleAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
-        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
+        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "sit" ? 1.05 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
         playerBounds.min.set(x - 0.42, avatar.root.position.y + 0.05, z - 0.42);
         playerBounds.max.set(x + 0.42, avatar.root.position.y + postureHeight, z + 0.42);
         let blocked = false;
@@ -2110,7 +2111,7 @@ export default function WorldExperience() {
       };
       const currentPlayerBounds = new THREE.Box3();
       const collidesAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
-        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
+        const postureHeight = inputRef.current.posture === "prone" ? 0.82 : inputRef.current.posture === "sit" ? 1.05 : inputRef.current.posture === "crouch" ? 1.35 : 2.15;
         playerBounds.min.set(x - 0.42, avatar.root.position.y + 0.05, z - 0.42);
         playerBounds.max.set(x + 0.42, avatar.root.position.y + postureHeight, z + 0.42);
         currentPlayerBounds.min.set(
@@ -2302,7 +2303,7 @@ export default function WorldExperience() {
       }
       if (!activeVehicle) {
         worldAudio?.setEngine(0, 0, false);
-        const targetSpeed = (keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed) * (input.posture === "crouch" ? 0.62 : input.posture === "prone" ? 0.28 : 1);
+        const targetSpeed = (keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed) * (input.posture === "crouch" ? 0.62 : input.posture === "sit" ? 0.42 : input.posture === "prone" ? 0.28 : 1);
         desiredCharacterVelocity.copy(move).multiplyScalar(moving ? targetSpeed : 0);
         // Smooth acceleration and braking make starts and stops feel less mechanical.
         const response = moving ? 13 : 19;
@@ -2419,7 +2420,17 @@ export default function WorldExperience() {
         jumpVelocity -= 18 * delta;
         if (jumpHeight === 0) jumpVelocity = 0;
       }
-      avatar.root.scale.y = input.posture === "crouch" ? 0.72 : input.posture === "prone" ? 0.38 : 1;
+      avatar.root.scale.y = input.posture === "crouch" ? 0.72 : input.posture === "sit" ? 0.82 : 1;
+      avatar.root.rotation.x = input.posture === "prone" ? -Math.PI / 2 : 0;
+      if (input.posture === "sit") {
+        avatar.legPivots.forEach((pivot) => { pivot.rotation.x = -1.05; });
+        avatar.kneePivots.forEach((pivot) => { pivot.rotation.x = 1.35; });
+        avatar.torso.rotation.x = 0.12;
+      } else if (input.posture === "crouch") {
+        avatar.legPivots.forEach((pivot) => { pivot.rotation.x = -0.55; });
+        avatar.kneePivots.forEach((pivot) => { pivot.rotation.x = 0.95; });
+        avatar.torso.rotation.x = 0.08;
+      }
       avatar.root.position.y = characterGroundY + jumpHeight + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
 
       positionSaveAccumulator += delta;
@@ -2470,7 +2481,7 @@ export default function WorldExperience() {
         followTarget.position.z + Math.cos(cameraBehindYaw) * horizontal,
       );
       camera.position.lerp(desiredCamera, 1 - Math.exp(-(activeVehicle ? 5.5 : 6.5) * delta));
-      const lookHeight = activeVehicle ? 1.25 : input.posture === "prone" ? 0.65 : input.posture === "crouch" ? 1.0 : 1.5;
+      const lookHeight = activeVehicle ? 1.25 : input.posture === "prone" ? 0.65 : input.posture === "sit" ? 0.9 : input.posture === "crouch" ? 1.0 : 1.5;
       lookTarget.set(followTarget.position.x, followTarget.position.y + lookHeight, followTarget.position.z);
       camera.lookAt(lookTarget);
 
@@ -2716,7 +2727,7 @@ export default function WorldExperience() {
                   <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
                     <p className="text-sm font-medium">Movement keys</p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/70">{["W","A","S","D","SHIFT"].map((key) => <kbd key={key} className="rounded-lg border border-white/15 bg-black/20 px-2.5 py-1.5">{key}</kbd>)}</div>
-                    <p className="mt-3 text-xs text-white/40">Shift: sprint · Space: jump · C: crouch · Z: prone. Touch controls are available on mobile.</p>
+                    <p className="mt-3 text-xs text-white/40">Shift: sprint · Space: jump · C: crouch · X: sit · Z: prone. Touch controls are available on mobile.</p>
                   </div>
                 </div>
               )}
@@ -2979,10 +2990,11 @@ export default function WorldExperience() {
           </section>
         </div>
       )}
-      <div className="fixed bottom-[11.5rem] right-5 z-20 flex flex-col gap-2 md:hidden">
-        <button type="button" aria-label="Jump" onPointerDown={(event) => { event.preventDefault(); void audioRef.current?.resume(); inputRef.current.jumpRequested = true; }} className="h-12 min-w-14 rounded-2xl border border-white/30 bg-black/40 px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95">JUMP</button>
-        <button type="button" aria-label="Toggle crouch" aria-pressed={posture === "crouch"} onClick={() => setPosture((value) => value === "crouch" ? "stand" : "crouch")} className={`h-12 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "crouch" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>CROUCH</button>
-        <button type="button" aria-label="Toggle prone" aria-pressed={posture === "prone"} onClick={() => setPosture((value) => value === "prone" ? "stand" : "prone")} className={`h-12 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "prone" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>PRONE</button>
+      <div className="fixed bottom-[11.5rem] right-5 z-20 grid grid-cols-2 gap-2 md:hidden">
+        <button type="button" aria-label="Jump" onPointerDown={(event) => { event.preventDefault(); void audioRef.current?.resume(); inputRef.current.jumpRequested = true; }} className="h-11 min-w-14 rounded-2xl border border-white/30 bg-black/40 px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95">JUMP</button>
+        <button type="button" aria-label="Toggle crouch" aria-pressed={posture === "crouch"} onClick={() => setPosture((value) => value === "crouch" ? "stand" : "crouch")} className={`h-11 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "crouch" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>CROUCH</button>
+        <button type="button" aria-label="Toggle sit" aria-pressed={posture === "sit"} onClick={() => setPosture((value) => value === "sit" ? "stand" : "sit")} className={`h-11 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "sit" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>SIT</button>
+        <button type="button" aria-label="Toggle prone" aria-pressed={posture === "prone"} onClick={() => setPosture((value) => value === "prone" ? "stand" : "prone")} className={`h-11 min-w-14 rounded-2xl border px-3 text-[11px] font-semibold text-white shadow-lg backdrop-blur-xl active:scale-95 ${posture === "prone" ? "border-sky-200/60 bg-sky-500/50" : "border-white/30 bg-black/40"}`}>PRONE</button>
       </div>
       <button type="button" aria-label={driving ? "Exit vehicle" : "Enter nearby vehicle"} onClick={() => { void audioRef.current?.resume(); inputRef.current.vehicleAction = true; }}
         className="fixed bottom-5 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/25 bg-black/40 px-5 py-3 text-xs font-semibold tracking-wide text-white shadow-lg backdrop-blur-xl transition active:scale-95">
