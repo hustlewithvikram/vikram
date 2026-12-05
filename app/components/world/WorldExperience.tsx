@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createRapierVehiclePhysics, type RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
+import type { RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -1436,7 +1436,6 @@ export default function WorldExperience() {
     // adapter was overriding the visible car transforms and could leave vehicles
     // immobile on some devices; the arcade controller below handles movement and
     // obstacle checks directly and consistently across desktop and touch input.
-    let vehiclePhysicsDisposed = false;
 
     const clock = new THREE.Clock();
     let frame = 0;
@@ -1964,7 +1963,6 @@ export default function WorldExperience() {
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      vehiclePhysicsDisposed = true;
       rapierVehiclePhysics?.dispose();
       rapierVehiclePhysics = null;
       cancelAnimationFrame(frame);
