@@ -1823,11 +1823,16 @@ export default function WorldExperience() {
 
       if (activeVehicle) {
         const state = vehicleState.get(activeVehicle)!;
+        // Vehicle models use the opposite local forward/steering convention
+        // from the character controller. Normalize both keyboard and joystick
+        // input here so pushing up/W drives forward and right/D steers right.
+        const vehicleThrottle = -forwardInput;
+        const vehicleSteering = -sideInput;
         if (rapierVehiclePhysics) {
           const vehicleId = parkedVehicleIds.get(activeVehicle)!;
           rapierVehiclePhysics.step(delta, vehicleId, {
-            throttle: forwardInput,
-            steering: sideInput,
+            throttle: vehicleThrottle,
+            steering: vehicleSteering,
           });
           parkedCars.forEach((car) => {
             const transform = rapierVehiclePhysics!.getTransform(parkedVehicleIds.get(car)!);
@@ -1839,11 +1844,11 @@ export default function WorldExperience() {
           state.speed = rapierVehiclePhysics.getTransform(vehicleId)?.speed ?? state.speed;
         } else {
           // Fallback remains available if Rapier's vehicle world cannot initialize.
-          state.speed += forwardInput * 22 * delta;
-          state.speed *= Math.pow(forwardInput === 0 ? 0.992 : 0.999, delta * 60);
+          state.speed += vehicleThrottle * 22 * delta;
+          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.999, delta * 60);
           state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
           const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
-          activeVehicle.rotation.y += sideInput * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
+          activeVehicle.rotation.y += vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
           const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
           const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
           const yaw = activeVehicle.rotation.y;
@@ -1906,7 +1911,7 @@ export default function WorldExperience() {
         const wheels = car.userData.wheels as THREE.Group[] | undefined;
         const frontWheels = car.userData.frontWheels as THREE.Group[] | undefined;
         wheels?.forEach((wheel) => { wheel.rotation.x -= (speed * delta) / 0.39; });
-        const steeringAngle = car === activeVehicle ? sideInput * 0.34 : 0;
+        const steeringAngle = car === activeVehicle ? -sideInput * 0.34 : 0;
         frontWheels?.forEach((wheel) => { wheel.rotation.y = steeringAngle; });
       });
       if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
