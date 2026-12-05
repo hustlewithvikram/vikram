@@ -1432,22 +1432,11 @@ export default function WorldExperience() {
     const parkedVehicleIds = new Map<THREE.Group, string>();
     parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
     let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
+    // Use the deterministic Three.js vehicle controller for now. The Rapier
+    // adapter was overriding the visible car transforms and could leave vehicles
+    // immobile on some devices; the arcade controller below handles movement and
+    // obstacle checks directly and consistently across desktop and touch input.
     let vehiclePhysicsDisposed = false;
-    void createRapierVehiclePhysics(
-      buildingColliders,
-      staticObstacleBoxes,
-      parkedCars.map((car, index) => ({
-        id: "parked-" + index,
-        x: car.position.x,
-        z: car.position.z,
-        rotation: car.rotation.y,
-      })),
-    ).then((physics) => {
-      if (vehiclePhysicsDisposed) physics.dispose();
-      else rapierVehiclePhysics = physics;
-    }).catch(() => {
-      // Keep the existing arcade vehicle resolver as a runtime fallback.
-    });
 
     const clock = new THREE.Clock();
     let frame = 0;
@@ -1786,7 +1775,7 @@ export default function WorldExperience() {
             vehicleState.get(vehicle)!.speed = 0;
           }
         } else {
-          let nearest: THREE.Group | null = null, nearestDistance = 5.5;
+          let nearest: THREE.Group | null = null, nearestDistance = 8.5;
           for (const car of parkedCars) {
             const distance = Math.hypot(car.position.x - avatar.root.position.x, car.position.z - avatar.root.position.z);
             if (distance < nearestDistance) { nearest = car; nearestDistance = distance; }
@@ -1827,11 +1816,11 @@ export default function WorldExperience() {
           state.speed = rapierVehiclePhysics.getTransform(vehicleId)?.speed ?? state.speed;
         } else {
           // Fallback remains available if Rapier's vehicle world cannot initialize.
-          state.speed += forwardInput * 15 * delta;
-          state.speed *= Math.pow(forwardInput === 0 ? 0.985 : 0.997, delta * 60);
+          state.speed += forwardInput * 22 * delta;
+          state.speed *= Math.pow(forwardInput === 0 ? 0.992 : 0.999, delta * 60);
           state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
-          const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 8, 0.18, 1);
-          activeVehicle.rotation.y += sideInput * speedFactor * Math.sign(state.speed || 1) * 1.35 * delta;
+          const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
+          activeVehicle.rotation.y += sideInput * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
           const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
           const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
           const yaw = activeVehicle.rotation.y;
