@@ -1848,36 +1848,53 @@ export default function WorldExperience() {
           state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
           const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
           activeVehicle.rotation.y += vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
-          const candidateX = activeVehicle.position.x + Math.sin(activeVehicle.rotation.y) * state.speed * delta;
-          const candidateZ = activeVehicle.position.z + Math.cos(activeVehicle.rotation.y) * state.speed * delta;
           const yaw = activeVehicle.rotation.y;
           const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
           const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
-          const candidate = new THREE.Box3(
-            new THREE.Vector3(candidateX - ex, 0.05, candidateZ - ez),
-            new THREE.Vector3(candidateX + ex, 1.9, candidateZ + ez),
-          );
-          let blocked = false;
-          const candidateBlockX = Math.round(candidateX / 44);
-          const candidateBlockZ = Math.round(candidateZ / 44);
-          for (let gx = candidateBlockX - 1; gx <= candidateBlockX + 1 && !blocked; gx++) {
-            for (let gz = candidateBlockZ - 1; gz <= candidateBlockZ + 1 && !blocked; gz++) {
-              const key = gx + "," + gz;
-              const nearbyBuildings = colliderBuckets.get(key);
-              if (nearbyBuildings) for (const collider of nearbyBuildings) {
-                if (collider.intersectsBox(candidate)) { blocked = true; break; }
-              }
-              const nearbyTrees = staticObstacleBuckets.get(key);
-              if (!blocked && nearbyTrees) for (const collider of nearbyTrees) {
-                if (collider.intersectsBox(candidate)) { blocked = true; break; }
+          // Resolve each movement axis independently. A blocked corner can then
+          // slide along a wall instead of cancelling all motion and trapping the car.
+          const vehicleCollidesAt = (x: number, z: number) => {
+            const candidate = new THREE.Box3(
+              new THREE.Vector3(x - ex, 0.05, z - ez),
+              new THREE.Vector3(x + ex, 1.9, z + ez),
+            );
+            const blockX = Math.round(x / 44);
+            const blockZ = Math.round(z / 44);
+            for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
+              for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
+                const key = gx + "," + gz;
+                const nearbyBuildings = colliderBuckets.get(key);
+                if (nearbyBuildings) for (const collider of nearbyBuildings) {
+                  if (collider.intersectsBox(candidate)) return true;
+                }
+                const nearbyTrees = staticObstacleBuckets.get(key);
+                if (nearbyTrees) for (const collider of nearbyTrees) {
+                  if (collider.intersectsBox(candidate)) return true;
+                }
               }
             }
+            for (const [otherBounds, other] of carBounds) {
+              if (other !== activeVehicle && otherBounds.intersectsBox(candidate)) return true;
+            }
+            return false;
+          };
+          const stepX = Math.sin(yaw) * state.speed * delta;
+          const stepZ = Math.cos(yaw) * state.speed * delta;
+          const nextX = activeVehicle.position.x + stepX;
+          const nextZ = activeVehicle.position.z + stepZ;
+          let blockedX = false;
+          let blockedZ = false;
+          if (!vehicleCollidesAt(nextX, activeVehicle.position.z)) activeVehicle.position.x = nextX;
+          else blockedX = true;
+          if (!vehicleCollidesAt(activeVehicle.position.x, nextZ)) activeVehicle.position.z = nextZ;
+          else blockedZ = true;
+          if (blockedX && blockedZ) {
+            // Retain a little momentum so steering away from the obstacle works,
+            // but prevent sustained throttle from pushing into the collider.
+            state.speed *= Math.pow(0.18, delta * 12);
+          } else if (blockedX || blockedZ) {
+            state.speed *= Math.pow(0.72, delta * 8);
           }
-          if (!blocked) carBounds.forEach((bounds, other) => {
-            if (other !== activeVehicle && bounds.intersectsBox(candidate)) blocked = true;
-          });
-          if (!blocked) activeVehicle.position.set(candidateX, 0, candidateZ);
-          else state.speed = 0;
         }
         avatar.root.position.copy(activeVehicle.position);
       } else {
@@ -1930,6 +1947,13 @@ export default function WorldExperience() {
       avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
       const followTarget = activeVehicle ?? avatar.root;
+      // Keep the camera behind the direction of travel. Reverse driving places
+      // it at the opposite end of the vehicle; turns are eased to avoid snapping.
+      const followHeading = activeVehicle
+        ? activeVehicle.rotation.y + (vehicleState.get(activeVehicle)!.speed < -0.65 ? Math.PI : 0)
+        : avatar.root.rotation.y;
+      const yawDelta = Math.atan2(Math.sin(followHeading - input.cameraYaw), Math.cos(followHeading - input.cameraYaw));
+      input.cameraYaw += yawDelta * (1 - Math.exp(-(activeVehicle ? 3.8 : 2.8) * delta));
       const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
       const horizontal = Math.cos(input.cameraPitch) * followDistance;
       desiredCamera.set(
@@ -1937,7 +1961,7 @@ export default function WorldExperience() {
         followTarget.position.y + 1.6 + Math.sin(input.cameraPitch) * followDistance + 1.2,
         followTarget.position.z + Math.cos(input.cameraYaw) * horizontal,
       );
-      camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * delta));
+      camera.position.lerp(desiredCamera, 1 - Math.exp(-(activeVehicle ? 5.5 : 6.5) * delta));
       lookTarget.set(followTarget.position.x, followTarget.position.y + (activeVehicle ? 1.25 : 1.5), followTarget.position.z);
       camera.lookAt(lookTarget);
 
