@@ -638,8 +638,7 @@ export default function WorldExperience() {
           object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
           object.receiveShadow = !isMobile;
           if (isParkedCar) {
-            // Defer reparenting until traversal finishes so no sibling meshes are skipped.
-            parkedCarMeshes.push(object);
+            // The complete car hierarchy is reparented after traversal below.
           } else if (name !== "Streets_And_Ground" && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
             // Static mesh bounds cover buildings plus authored street furniture,
             // bridge structures, barriers and other solid environment geometry.
