@@ -448,11 +448,39 @@ function createAvatar(scene: THREE.Scene) {
  root.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=o.receiveShadow=true;});scene.add(root);return{root,torso,head,armPivots,forearmPivots,legPivots,kneePivots};
 }
 export default function WorldExperience() {
+
+const CITY_MAP_BUILDINGS = (() => {
+  const buildings: { x: number; z: number; width: number; depth: number; floors: number; seed: number }[] = [];
+  let seed = 1;
+  for (let gx = -5; gx <= 5; gx++) {
+    for (let gz = -5; gz <= 5; gz++) {
+      const cx = gx * 44;
+      const cz = gz * 44;
+      const isPark = (Math.abs(cx - 22) < 30 && Math.abs(cz + 22) < 30) || (Math.abs(cx + 88) < 30 && Math.abs(cz - 88) < 30);
+      if (isPark) continue;
+      for (const [x, z] of [[cx - 12, cz - 12], [cx + 12, cz - 12], [cx - 12, cz + 12], [cx + 12, cz + 12]]) {
+        buildings.push({ x, z, width: 8 + (seed % 4) * 1.4, depth: 8 + ((seed * 3) % 4) * 1.2, floors: 3 + (seed % 8), seed });
+        seed++;
+      }
+    }
+  }
+  return buildings;
+})();
+const CITY_MAP_ROADS = Array.from({ length: 13 }, (_, index) => (index - 6) * 44);
+const cityMapX = (x: number) => 200 + x * (400 / 620);
+const cityMapY = (z: number) => 200 + z * (400 / 620);
+const cityCompass = (heading: number) => {
+  const degrees = (180 - heading * 180 / Math.PI + 360) % 360;
+  return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(degrees / 45) % 8];
+};
+
+
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
   const [driving, setDriving] = useState(false);
   const [cityLoading, setCityLoading] = useState(true);
+  const [mapTelemetry, setMapTelemetry] = useState({ x: 0, z: -220, heading: 0, driving: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
@@ -1589,6 +1617,7 @@ export default function WorldExperience() {
     let characterGroundY = avatar.root.position.y;
     let frame = 0;
     let walkPhase = 0;
+    let mapTelemetryAccumulator = 0;
     const desiredCamera = new THREE.Vector3();
     const lookTarget = new THREE.Vector3();
     const direction = new THREE.Vector3();
@@ -2187,6 +2216,20 @@ export default function WorldExperience() {
       // only a small additive step-bob instead of resetting the root to Y=0.
       avatar.root.position.y = characterGroundY + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
 
+      // Publish the live world-space player pose to the settings map at a modest
+      // cadence; the marker follows the same actor transform used by the 3D scene.
+      mapTelemetryAccumulator += delta;
+      if (mapTelemetryAccumulator >= 0.12) {
+        mapTelemetryAccumulator = 0;
+        const mapActor = activeVehicle ?? avatar.root;
+        setMapTelemetry({
+          x: mapActor.position.x,
+          z: mapActor.position.z,
+          heading: mapActor.rotation.y,
+          driving: Boolean(activeVehicle),
+        });
+      }
+
       const followTarget = activeVehicle ?? avatar.root;
       // Keep the camera behind the direction of travel. Reverse driving places
       // it at the opposite end of the vehicle; turns are eased to avoid snapping.
@@ -2471,34 +2514,159 @@ export default function WorldExperience() {
                 </div>
               )}
               {settingsTab === "map" && (
-                <div className="space-y-5">
-                  <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-[#263b42] via-[#1c3038] to-[#17242d] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">Embarcadero Waterfront · a hand-built coastal city district</p></div>
-                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">Procedural city environment</span>
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold">Live city map</p>
+                      <p className="mt-1 text-xs text-white/50">Same street, building, park and pier layout as the 3D world</p>
                     </div>
-                    <div className="mx-auto mt-4 max-w-[360px] overflow-hidden rounded-[26px] border border-white/15 bg-[#a4a18f] shadow-[0_16px_50px_rgba(0,0,0,.25)]">
-                      <svg viewBox="0 0 320 320" className="block h-auto w-full" role="img" aria-label="Schematic top-down map of the city with a waterfront, street grid, and central park">
-                        <defs><pattern id="city-blocks" width="28.36" height="28.36" patternUnits="userSpaceOnUse"><rect width="28.36" height="28.36" fill="#b6aa96"/><rect x="3" y="3" width="18" height="18" rx="3" fill="#817f79" opacity=".85"/></pattern></defs>
-                        <rect width="320" height="320" fill="#b6aa96"/><rect width="320" height="28" fill="#4c8492"/><path d="M0 29H320" stroke="#d7c5a5" strokeWidth="5"/><g fill="#9a9a8d" stroke="#e1d5bf" strokeWidth="1.2"><rect x="18" y="12" width="12" height="25" rx="1"/><rect x="62" y="12" width="12" height="25" rx="1"/><rect x="106" y="12" width="12" height="25" rx="1"/><rect x="150" y="12" width="12" height="25" rx="1"/><rect x="194" y="12" width="12" height="25" rx="1"/><rect x="238" y="12" width="12" height="25" rx="1"/><rect x="282" y="12" width="12" height="25" rx="1"/></g>
-                        <rect y="34" width="320" height="286" fill="url(#city-blocks)"/>
-                        <path d="M28 30V320 M50 30V320 M72 30V320 M94 30V320 M116 30V320 M138 30V320 M160 30V320 M182 30V320 M204 30V320 M226 30V320 M248 30V320 M270 30V320 M292 30V320 M0 39H320 M0 61H320 M0 83H320 M0 105H320 M0 127H320 M0 149H320 M0 171H320 M0 193H320 M0 215H320 M0 237H320 M0 259H320 M0 281H320 M0 303H320" stroke="#444b4d" strokeWidth="7"/>
-                        <rect x="150" y="139" width="42" height="42" rx="10" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><path d="M171 142V178M153 160H189" stroke="#d9c9a8" strokeWidth="3" strokeLinecap="round"/><circle cx="180" cy="149" r="5" fill="#54808a" stroke="#d8e5df" strokeWidth="1.5"/><circle cx="160" cy="170" r="5" fill="#78946b"/><circle cx="160" cy="296" r="5" fill="#f2d39b" stroke="#26343a" strokeWidth="2"/>
-                        <text x="160" y="19" fill="#e8f4f4" fontSize="9" textAnchor="middle" letterSpacing="2">WATERFRONT</text><text x="171" y="196" fill="#f3f4e9" fontSize="8" textAnchor="middle" letterSpacing="1">CENTRAL PARK</text>
-                        <rect x="36" y="202" width="56" height="54" rx="12" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><ellipse cx="64" cy="228" rx="19" ry="13" fill="#477f91" stroke="#d8e5df" strokeWidth="1.5"/><text x="64" y="268" fill="#f3f4e9" fontSize="7" textAnchor="middle" letterSpacing=".6">LAKE PARK</text>
-                        <g fill="#c18b54" stroke="#f1d6a8" strokeWidth="1"><rect x="226" y="88" width="9" height="9" rx="2"/><rect x="240" y="88" width="9" height="9" rx="2"/><rect x="254" y="88" width="9" height="9" rx="2"/></g><text x="244" y="108" fill="#f3f4e9" fontSize="7" textAnchor="middle">SHOPS</text>
-                        <text x="14" y="312" fill="#26343a" fontSize="7" letterSpacing="1">SOUTH DISTRICT</text>
+                    <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1.5 text-[10px] font-medium text-emerald-100">
+                      <i className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,.8)]" />
+                      LIVE POSITION
+                    </span>
+                  </div>
+                  <div className="overflow-hidden rounded-[26px] border border-white/10 bg-[#18272c]">
+                    <div className="relative mx-auto w-full max-w-[520px]">
+                      <svg viewBox="0 0 400 400" className="block h-auto w-full" role="img" aria-label="Live top-down map of the generated waterfront city, showing the player position and facing direction">
+                        <defs>
+                          <pattern id="city-map-grass" width="16" height="16" patternUnits="userSpaceOnUse">
+                            <rect width="16" height="16" fill="#a9a28e" />
+                            <path d="M0 8h16M8 0v16" stroke="#b8b09c" strokeWidth=".35" opacity=".5" />
+                          </pattern>
+                          <pattern id="city-map-water" width="24" height="18" patternUnits="userSpaceOnUse">
+                            <rect width="24" height="18" fill="#47798b" />
+                            <path d="M2 5q5-2 10 0t10 0M-8 14q5-2 10 0t10 0t10 0" fill="none" stroke="#8ab0b7" strokeWidth=".8" opacity=".45" />
+                          </pattern>
+                          <pattern id="city-map-road" width="8" height="8" patternUnits="userSpaceOnUse">
+                            <rect width="8" height="8" fill="#454c4d" />
+                            <path d="M0 0h8" stroke="#505859" strokeWidth=".5" />
+                          </pattern>
+                          <filter id="city-player-glow" x="-200%" y="-200%" width="400%" height="400%">
+                            <feGaussianBlur stdDeviation="3.2" result="blur" />
+                            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                          </filter>
+                        </defs>
+                        <rect width="400" height="400" fill="url(#city-map-grass)" />
+                        <rect x="0" y="0" width="400" height={cityMapY(-250)} fill="url(#city-map-water)" />
+                        <path d={`M0 ${cityMapY(-250)} Q70 ${cityMapY(-247)} 140 ${cityMapY(-251)} T280 ${cityMapY(-249)} T400 ${cityMapY(-250)}`} fill="none" stroke="#d4c5a6" strokeWidth="2.8" />
+                        <path d={`M0 ${cityMapY(-244)} H400`} stroke="#e0d2b8" strokeWidth="1" strokeDasharray="3 3" opacity=".75" />
+                        <text x="12" y="14" fill="#e3f1ed" fontSize="7" fontWeight="700" letterSpacing="1.5">BAY / WATERFRONT</text>
+                        <text x="388" y="14" textAnchor="end" fill="#e3f1ed" fontSize="6">N ↑</text>
+
+                        {/* Continuous promenade and the exact seven pier footprints. */}
+                        <rect x="0" y={cityMapY(-257)} width="400" height="8" fill="#c5b69c" />
+                        {[-252, -168, -84, 0, 84, 168, 252].map((x, index) => {
+                          const length = index % 3 === 0 ? 76 : 62;
+                          const w = 17 * 400 / 620;
+                          const h = length * 400 / 620;
+                          const px = cityMapX(x) - w / 2;
+                          const py = cityMapY(-292) - h / 2;
+                          return <g key={`pier-${index}`}>
+                            <rect x={px} y={py} width={w} height={h} rx="1.4" fill="#827b6e" stroke="#d0c3a9" strokeWidth=".8" />
+                            <path d={`M${px + 1.4} ${py + 2}V${py + h - 2} M${px + w - 1.4} ${py + 2}V${py + h - 2}`} stroke="#4e5b60" strokeWidth="1.1" />
+                            {index % 2 === 0 && <g>
+                              <rect x={cityMapX(x) - 5.25 * 400 / 620} y={cityMapY(-291) - 12 * 400 / 620} width={10.5 * 400 / 620} height={24 * 400 / 620} fill="#b7a58d" stroke="#625f57" strokeWidth=".7" />
+                              <path d={`M${cityMapX(x) - 5.2 * 400 / 620} ${cityMapY(-291) - 12 * 400 / 620}h${10.4 * 400 / 620}`} stroke="#525b5e" strokeWidth="1.1" />
+                            </g>}
+                            {Array.from({ length: 4 }, (_, lamp) => <circle key={lamp} cx={cityMapX(x - 6.5)} cy={cityMapY(-270 - lamp * 15)} r="1.1" fill="#f3d48d" />)}
+                          </g>;
+                        })}
+
+                        {/* Sidewalks and road corridors use the same 44-unit grid and 15-unit road width as the 3D scene. */}
+                        {CITY_MAP_ROADS.map((center) => <g key={`street-${center}`}>
+                          {[-1, 1].map((side) => <g key={side}>
+                            <rect x={cityMapX(center + side * 8.9) - 2.8 * 400 / 620 / 2} y="0" width={2.8 * 400 / 620} height="400" fill="#d1c4aa" />
+                            <rect x="0" y={cityMapY(center + side * 8.9) - 2.8 * 400 / 620 / 2} width="400" height={2.8 * 400 / 620} fill="#d1c4aa" />
+                          </g>)}
+                          <rect x={cityMapX(center) - 7.5 * 400 / 620} y="0" width={15 * 400 / 620} height="400" fill="url(#city-map-road)" />
+                          <rect x="0" y={cityMapY(center) - 7.5 * 400 / 620} width="400" height={15 * 400 / 620} fill="url(#city-map-road)" />
+                          <path d={`M${cityMapX(center)} 0V400 M0 ${cityMapY(center)}H400`} stroke="#e5d6a7" strokeWidth=".65" strokeDasharray="4 5" opacity=".7" />
+                        </g>)}
+
+                        {/* Building footprints are generated from the exact deterministic block positions used by createBuilding(). */}
+                        {CITY_MAP_BUILDINGS.map((building) => {
+                          const x = cityMapX(building.x - building.width / 2);
+                          const y = cityMapY(building.z - building.depth / 2);
+                          const w = building.width * 400 / 620;
+                          const h = building.depth * 400 / 620;
+                          const palette = ["#c7b39a", "#929da3", "#e0c4a2", "#777f86", "#b58f7b", "#d1d0c4", "#71868a"];
+                          const fill = palette[building.seed % palette.length];
+                          return <g key={`building-${building.seed}`}>
+                            <rect x={x + .45} y={y + .55} width={w} height={h} rx=".8" fill="#343c3e" opacity=".24" />
+                            <rect x={x} y={y} width={w} height={h} rx=".8" fill={fill} stroke="#625e56" strokeWidth=".55" />
+                            <rect x={x + .8} y={y + .8} width={Math.max(1,w - 1.6)} height={Math.max(1,h - 1.6)} fill="none" stroke="#f0e4cf" strokeWidth=".35" opacity=".7" />
+                            {building.floors >= 7 && <rect x={x + w * .36} y={y + h * .34} width={w * .28} height={h * .28} fill="#606b6c" opacity=".75" />}
+                          </g>;
+                        })}
+
+                        {/* The two generated public parks, their paths, ponds and tree canopies. */}
+                        <g>
+                          <rect x={cityMapX(2)} y={cityMapY(-42)} width={40 * 400 / 620} height={40 * 400 / 620} rx="2" fill="#668d55" stroke="#d3d8b6" strokeWidth="1" />
+                          <path d={`M${cityMapX(22)} ${cityMapY(-42)}V${cityMapY(-2)} M${cityMapX(2)} ${cityMapY(-22)}H${cityMapX(42)}`} stroke="#c5b69d" strokeWidth="2" />
+                          <circle cx={cityMapX(30)} cy={cityMapY(-30)} r={5.5 * 400 / 620} fill="#54808a" stroke="#d8e5df" strokeWidth=".8" />
+                          {Array.from({ length: 30 }, (_, i) => {
+                            const angle = i / 30 * Math.PI * 2;
+                            const radius = 12 + (i % 3) * 2.3;
+                            return <circle key={i} cx={cityMapX(22 + Math.cos(angle) * radius)} cy={cityMapY(-22 + Math.sin(angle) * radius)} r="1.6" fill="#365f40" stroke="#8ca675" strokeWidth=".35" />;
+                          })}
+                          <text x={cityMapX(22)} y={cityMapY(-45)} fill="#f1f0db" fontSize="4.8" textAnchor="middle" letterSpacing=".6">CENTRAL PARK</text>
+                        </g>
+                        <g>
+                          <rect x={cityMapX(-108)} y={cityMapY(68)} width={40 * 400 / 620} height={40 * 400 / 620} rx="2" fill="#59734f" stroke="#d3d8b6" strokeWidth="1" />
+                          <ellipse cx={cityMapX(-91)} cy={cityMapY(86)} rx={10.5 * 1.28 * 400 / 620} ry={10.5 * .82 * 400 / 620} fill="#477f91" stroke="#d8e5df" strokeWidth=".8" />
+                          {Array.from({ length: 18 }, (_, i) => {
+                            const angle = i / 18 * Math.PI * 2;
+                            const radius = 16 + (i % 3) * 1.4;
+                            return <circle key={i} cx={cityMapX(-88 + Math.cos(angle) * radius)} cy={cityMapY(88 + Math.sin(angle) * radius)} r="1.6" fill="#365f40" stroke="#8ca675" strokeWidth=".35" />;
+                          })}
+                          <text x={cityMapX(-88)} y={cityMapY(113)} fill="#f1f0db" fontSize="4.8" textAnchor="middle">LAKE PARK</text>
+                        </g>
+
+                        {/* Street furniture, marked junctions and shop-front blocks. */}
+                        {CITY_MAP_ROADS.map((center, i) => <g key={`junction-${center}`}>
+                          {CITY_MAP_ROADS.map((cross, j) => <rect key={j} x={cityMapX(center) - 7.5 * 400 / 620} y={cityMapY(cross) - 7.5 * 400 / 620} width={15 * 400 / 620} height={15 * 400 / 620} fill="#454c4d" />)}
+                          <path d={`M${cityMapX(center + 7.5)} 0V400 M${cityMapX(center - 7.5)} 0V400`} stroke="#8b8b80" strokeWidth=".35" />
+                        </g>)}
+                        {Array.from({ length: 26 }, (_, i) => <g key={`trees-${i}`}>
+                          <circle cx={cityMapX(-290 + i * (580 / 25))} cy={cityMapY(-242)} r="1.7" fill="#315c3b" stroke="#89a36e" strokeWidth=".35" />
+                        </g>)}
+
+                        {/* Live player marker: its position and rotation are read from the active character/car every 120 ms. */}
+                        <g transform={`translate(${cityMapX(mapTelemetry.x)} ${cityMapY(mapTelemetry.z)})`}>
+                          <circle r="7" fill="#56b4ed" opacity=".2" filter="url(#city-player-glow)" />
+                          <circle r="4.1" fill="#f7fbff" stroke="#177dc2" strokeWidth="1.5" />
+                          <path d="M0 -13 L-4.2 -3.2 L0 -5.2 L4.2 -3.2 Z" fill="#fff" stroke="#177dc2" strokeWidth=".8" transform={`rotate(${180 - mapTelemetry.heading * 180 / Math.PI})`} />
+                          <circle r="1.1" fill="#177dc2" />
+                        </g>
+                        <rect x=".5" y=".5" width="399" height="399" fill="none" stroke="#e6dfca" strokeWidth="1" opacity=".75" />
                       </svg>
+                      <div className="pointer-events-none absolute bottom-3 left-3 rounded-xl border border-white/15 bg-[#172029]/85 px-2.5 py-1.5 text-[9px] text-white/75 backdrop-blur">
+                        <span className="font-semibold text-white">YOU</span> · {mapTelemetry.driving ? "VEHICLE" : "ON FOOT"}
+                      </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[10px] text-white/60"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#4c8492]"/>Waterfront</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#817f79]"/>City blocks</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#607e59]"/>Parks and lake</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c18b54]"/>Retail</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#f2d39b]"/>Spawn area</span></div>
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-white/10 px-3 py-3 text-[10px] text-white/65">
+                      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#47798b]" />Bay</span>
+                      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#454c4d]" />Roads</span>
+                      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c7b39a]" />Buildings</span>
+                      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#668d55]" />Parks</span>
+                      <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#56b4ed]" />Your position</span>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · generated district</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Walkable bounds</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · playable district area</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">44 units</p><p className="mt-1 text-[11px] text-white/45">regular urban block spacing</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">13 × 13</p><p className="mt-1 text-[11px] text-white/45">intersections across the city grid</p></div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Position X</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums">{mapTelemetry.x.toFixed(1)}</p>
+                    </div>
+                    <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Position Z</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums">{mapTelemetry.z.toFixed(1)}</p>
+                    </div>
+                    <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Facing</p>
+                      <p className="mt-1 text-sm font-semibold">{cityCompass(mapTelemetry.heading)}</p>
+                    </div>
                   </div>
-                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">This original procedural district takes its urban-design cues from San Francisco’s Embarcadero: a continuous waterfront promenade, finger piers, a regular street grid, compact mixed-use blocks and public parks. All map geometry is generated in the browser; no city GLB is used.</div>
+                  <p className="text-[10px] leading-relaxed text-white/40">The blue marker shows the live player or vehicle position. Its arrow points in the direction the active character or vehicle is facing. Coordinates are world-space units, not GPS coordinates.</p>
                 </div>
               )}
               {settingsTab === "character" && <div className="space-y-4">
