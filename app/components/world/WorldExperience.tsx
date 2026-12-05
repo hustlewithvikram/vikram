@@ -675,9 +675,12 @@ export default function WorldExperience() {
           vehicle.attach(carRoot);
           importedDriveableCars.push(vehicle);
         });
-        scene.add(root);
         cityAssetRoot = root;
         cityAssetLoaded = true;
+        // Attach the imported hierarchy before sampling its walkable meshes.
+        // This guarantees every ground ray uses the final scene-graph transforms.
+        scene.add(root);
+        scene.updateMatrixWorld(true);
         activateCityAsset();
         setCityLoading(false);
         resolveCityAssetReady();
@@ -1686,10 +1689,15 @@ export default function WorldExperience() {
             else staticObstacleBuckets.set(key, [collider]);
           }
         }
-        const startGroundY = cityAssetLoaded ? getCityGroundHeight(avatar.root.position.x, avatar.root.position.z) : avatar.root.position.y;
+        // Re-snap the spawn only after the imported city is attached to the
+        // scene graph and its world matrices have been updated.
+        const startGroundY = cityAssetLoaded
+          ? getCityGroundHeight(avatar.root.position.x, avatar.root.position.z)
+          : avatar.root.position.y;
         lastValidCityGroundHeight = cityAssetLoaded ? startGroundY : lastValidCityGroundHeight;
         characterGroundY = startGroundY;
         avatar.root.position.y = startGroundY;
+        avatar.root.updateMatrixWorld(true);
         return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z, startGroundY);
       })
       .then((physics) => {
@@ -2014,9 +2022,20 @@ export default function WorldExperience() {
         });
         return blocked;
       };
+      const currentPlayerBounds = new THREE.Box3();
       const collidesAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
         playerBounds.min.set(x - 0.42, avatar.root.position.y + 0.05, z - 0.42);
         playerBounds.max.set(x + 0.42, avatar.root.position.y + 2.15, z + 0.42);
+        currentPlayerBounds.min.set(
+          avatar.root.position.x - 0.42,
+          avatar.root.position.y + 0.05,
+          avatar.root.position.z - 0.42,
+        );
+        currentPlayerBounds.max.set(
+          avatar.root.position.x + 0.42,
+          avatar.root.position.y + 2.15,
+          avatar.root.position.z + 0.42,
+        );
         let blockedByVehicle = false;
         carBounds.forEach((bounds, car) => {
           if (car === ignoredVehicle || !bounds.intersectsBox(playerBounds)) return;
@@ -2037,9 +2056,20 @@ export default function WorldExperience() {
           for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
             const key = `${gx},${gz}`;
             const nearbyTrees = staticObstacleBuckets.get(key);
-            if (nearbyTrees) for (const collider of nearbyTrees) if (collider.intersectsBox(playerBounds)) return true;
+            // If the player starts slightly inside an imported proxy collider,
+            // allow movement that is already escaping that overlap. Otherwise a
+            // single bad spawn intersection can permanently lock all movement.
+            if (nearbyTrees) {
+              for (const collider of nearbyTrees) {
+                if (collider.intersectsBox(playerBounds) && !collider.intersectsBox(currentPlayerBounds)) return true;
+              }
+            }
             const nearbyBuildings = colliderBuckets.get(key);
-            if (nearbyBuildings) for (const collider of nearbyBuildings) if (collider.intersectsBox(playerBounds)) return true;
+            if (nearbyBuildings) {
+              for (const collider of nearbyBuildings) {
+                if (collider.intersectsBox(playerBounds) && !collider.intersectsBox(currentPlayerBounds)) return true;
+              }
+            }
           }
         }
         return false;
