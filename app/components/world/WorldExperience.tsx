@@ -585,7 +585,7 @@ export default function WorldExperience() {
           const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
           const isObstacle = /Tree|Palm|Traffic_Signal|Street_Lamp|Gas_Lamp|Garden_Bush|Parked_Car/.test(name);
           if (name === "Streets_And_Ground") cityGroundMesh = object;
-          object.castShadow = isBuilding || (!isMobile && /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
+          object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
           object.receiveShadow = !isMobile;
           if (isBuilding || isObstacle) {
             const bounds = new THREE.Box3().setFromObject(object);
