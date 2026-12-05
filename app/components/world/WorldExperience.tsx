@@ -549,8 +549,14 @@ export default function WorldExperience() {
     const cityGroundDown = new THREE.Vector3(0, -1, 0);
     const getCityGroundHeight = (x: number, z: number) => {
       if (!cityGroundMesh) return 0;
+      // The source ground mesh has reversed-facing sections. Three.js raycasting
+      // ignores back faces unless the material is double-sided, which previously
+      // made terrain sampling silently return zero and left the city floating.
+      cityGroundMesh.updateWorldMatrix(true, false);
       cityGroundOrigin.set(x, 120, z);
       cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
+      cityGroundRaycaster.near = 0;
+      cityGroundRaycaster.far = 240;
       const hits = cityGroundRaycaster.intersectObject(cityGroundMesh, false);
       return hits.length ? hits[0].point.y : 0;
     };
@@ -584,7 +590,15 @@ export default function WorldExperience() {
           const name = object.name;
           const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
           const isObstacle = /Tree|Palm|Traffic_Signal|Street_Lamp|Gas_Lamp|Garden_Bush|Parked_Car/.test(name);
-          if (name === "Streets_And_Ground") cityGroundMesh = object;
+          if (name === "Streets_And_Ground") {
+            cityGroundMesh = object;
+            // Terrain triangles in this asset are not consistently wound. Keep
+            // the road/ground visible and make downward ground probes hit either side.
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach((material) => { material.side = THREE.DoubleSide; });
+            object.material = materials.length === 1 ? materials[0] : materials;
+            object.updateWorldMatrix(true, false);
+          }
           object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
           object.receiveShadow = !isMobile;
           if (isBuilding || isObstacle) {
