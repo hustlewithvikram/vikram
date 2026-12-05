@@ -1,4 +1,5 @@
 import RAPIER from "@dimforge/rapier3d-compat";
+import { initializeRapier } from "./RapierRuntime";
 import * as THREE from "three";
 
 export type VehicleSpawn = {
@@ -42,7 +43,7 @@ export async function createRapierVehiclePhysics(
   treeColliders: THREE.Box3[],
   vehicles: VehicleSpawn[],
 ): Promise<RapierVehiclePhysics> {
-  await RAPIER.init();
+  await initializeRapier();
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = FIXED_STEP;
