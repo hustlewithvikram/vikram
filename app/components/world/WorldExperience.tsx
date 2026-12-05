@@ -1873,7 +1873,7 @@ export default function WorldExperience() {
                 }
               }
             }
-            for (const [otherBounds, other] of carBounds) {
+            for (const [other, otherBounds] of carBounds) {
               if (other !== activeVehicle && otherBounds.intersectsBox(candidate)) return true;
             }
             return false;
