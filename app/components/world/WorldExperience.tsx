@@ -516,7 +516,6 @@ export default function WorldExperience() {
     audio.setEngineVolume(engineVolume);
     if (!musicEnabled) audio.stopMusic();
   }, [musicEnabled, musicTrack, musicVolume, engineVolume]);
-  useEffect(() => { inputRef.current.posture = posture; }, [posture]);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
   const pixelRatioCapRef=useRef(1.1);
@@ -540,6 +539,7 @@ export default function WorldExperience() {
     lastMouseX: 0,
     lastMouseY: 0,
   });
+  useEffect(() => { inputRef.current.posture = posture; }, [posture]);
 
   // Restore preferences before creating the world so the first frame already
   // uses the player's last selected graphics, controls and character settings.
