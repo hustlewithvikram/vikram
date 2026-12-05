@@ -1826,7 +1826,7 @@ export default function WorldExperience() {
         // The car model faces local +Z and the arcade controller advances along +Z at yaw 0.
         // Keep keyboard and joystick axes in their natural direction: up/W = forward, right/D = right.
         const vehicleThrottle = forwardInput;
-        const vehicleSteering = sideInput;
+        const vehicleSteering = -sideInput;
         if (rapierVehiclePhysics) {
           const vehicleId = parkedVehicleIds.get(activeVehicle)!;
           rapierVehiclePhysics.step(delta, vehicleId, {
@@ -1910,7 +1910,7 @@ export default function WorldExperience() {
         const wheels = car.userData.wheels as THREE.Group[] | undefined;
         const frontWheels = car.userData.frontWheels as THREE.Group[] | undefined;
         wheels?.forEach((wheel) => { wheel.rotation.x -= (speed * delta) / 0.39; });
-        const steeringAngle = car === activeVehicle ? sideInput * 0.34 : 0;
+        const steeringAngle = car === activeVehicle ? -sideInput * 0.34 : 0;
         frontWheels?.forEach((wheel) => { wheel.rotation.y = steeringAngle; });
       });
       if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
