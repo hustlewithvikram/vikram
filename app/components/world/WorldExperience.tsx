@@ -492,6 +492,8 @@ export default function WorldExperience() {
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.touchAction = "none";
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute("aria-label", "3D world. Use WASD or arrow keys to move and drive.");
     mount.appendChild(renderer.domElement);
 
     const hemi = new THREE.HemisphereLight(0xffe2c7, 0x48525b, 2.0);
@@ -1459,13 +1461,35 @@ export default function WorldExperience() {
     const observer = new ResizeObserver(resize);
     observer.observe(mount);
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      if (key === "e" && !event.repeat) inputRef.current.vehicleAction = true;
-      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
-      inputRef.current.keys[key] = true;
+    // Use physical key codes as the primary mapping so desktop controls work
+    // consistently across keyboard layouts and browsers.
+    const getControlKey = (event: KeyboardEvent) => {
+      const codeMap: Record<string, string> = {
+        KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d",
+        ArrowUp: "arrowup", ArrowDown: "arrowdown",
+        ArrowLeft: "arrowleft", ArrowRight: "arrowright",
+        ShiftLeft: "shift", ShiftRight: "shift", Space: " ",
+        KeyE: "e",
+      };
+      return codeMap[event.code] ?? event.key.toLowerCase();
     };
-    const onKeyUp = (event: KeyboardEvent) => { inputRef.current.keys[event.key.toLowerCase()] = false; };
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "")) return;
+      const key = getControlKey(event);
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift"].includes(key)) {
+        event.preventDefault();
+        inputRef.current.keys[key] = true;
+      }
+      if (key === "e" && !event.repeat) {
+        event.preventDefault();
+        inputRef.current.vehicleAction = true;
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = getControlKey(event);
+      inputRef.current.keys[key] = false;
+    };
     const onBlur = () => {
       inputRef.current.keys = {};
       inputRef.current.joystickX = 0;
