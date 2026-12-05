@@ -2676,7 +2676,8 @@ export default function WorldExperience() {
                             const z = -220 + column * 44;
                             return <circle key={`streetlight-${row}-${column}-${side}`} cx={cityMapX(x)} cy={cityMapY(z)} r=".65" fill="#f3d18a" stroke="#4e4840" strokeWidth=".25" />;
                           })
-                        ))}                        {Array.from({ length: 65 }, (_, i) => <g key={`trees-${i}`}>
+                        ))}
+                        {Array.from({ length: 65 }, (_, i) => <g key={`trees-${i}`}>
                           <circle cx={cityMapX(-290 + i * 9)} cy={cityMapY(-242)} r="1.7" fill="#315c3b" stroke="#89a36e" strokeWidth=".35" />
                         </g>)}
 
