@@ -27,6 +27,15 @@ export type RapierVehiclePhysics = {
   dispose: () => void;
 };
 
+const FIXED_STEP = 1 / 60;
+const WHEEL_RADIUS = 0.39;
+const SUSPENSION_REST = 0.43;
+const SUSPENSION_TRAVEL = 0.34;
+const SUSPENSION_STIFFNESS = 19_000;
+const SUSPENSION_DAMPING = 2_600;
+const MAX_FORWARD_SPEED = 27.5;
+const MAX_REVERSE_SPEED = 8;
+
 export async function createRapierVehiclePhysics(
   buildingColliders: THREE.Box3[],
   treeColliders: THREE.Box3[],
@@ -35,8 +44,7 @@ export async function createRapierVehiclePhysics(
   await RAPIER.init();
 
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const fixedStep = 1 / 60;
-  world.timestep = fixedStep;
+  world.timestep = FIXED_STEP;
 
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(310, 0.12, 310)
@@ -54,7 +62,7 @@ export async function createRapierVehiclePhysics(
         Math.max(0.02, half.z),
       )
         .setTranslation(center.x, center.y, center.z)
-        .setFriction(0.85),
+        .setFriction(0.9),
     );
   };
 
@@ -72,16 +80,16 @@ export async function createRapierVehiclePhysics(
           z: 0,
           w: Math.cos(vehicle.rotation / 2),
         })
-        .setLinearDamping(0.08)
-        .setAngularDamping(1.8)
+        .setLinearDamping(0.035)
+        .setAngularDamping(0.45)
         .setCanSleep(false)
         .enabledRotations(false, true, false),
     );
     world.createCollider(
       RAPIER.ColliderDesc.cuboid(1.05, 0.36, 2.16)
         .setDensity(100)
-        .setFriction(0.9)
-        .setRestitution(0.02),
+        .setFriction(0.85)
+        .setRestitution(0.015),
       body,
     );
     bodies.set(vehicle.id, body);
@@ -134,64 +142,112 @@ export async function createRapierVehiclePhysics(
         const rightX = forwardZ;
         const rightZ = -forwardX;
         const velocity = activeBody.linvel();
+        const angular = activeBody.angvel();
+        const position = activeBody.translation();
         const forwardSpeed = velocity.x * forwardX + velocity.z * forwardZ;
-        const lateralSpeed = velocity.x * rightX + velocity.z * rightZ;
         const throttle = THREE.MathUtils.clamp(input.throttle, -1, 1);
         const steering = THREE.MathUtils.clamp(input.steering, -1, 1);
+        const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / MAX_FORWARD_SPEED, 0, 1);
+        const maxSteerAngle = THREE.MathUtils.lerp(0.53, 0.27, speedRatio);
+        const steerAngle = steering * maxSteerAngle;
+        const mass = activeBody.mass();
+        const wheelMounts = [
+          { x: -0.82, z: -1.34, front: false },
+          { x: 0.82, z: -1.34, front: false },
+          { x: -0.82, z: 1.34, front: true },
+          { x: 0.82, z: 1.34, front: true },
+        ];
 
-        // Drive toward a speed target instead of relying on impulses alone.
-        // This remains responsive on touch devices and at low frame rates.
-        const maxForwardSpeed = 27.5;
-        const maxReverseSpeed = 8;
-        const targetSpeed = throttle >= 0
-          ? throttle * maxForwardSpeed
-          : throttle * maxReverseSpeed;
-        const acceleration = throttle === 0 ? 5.5 : 12.5;
-        const nextSpeed = THREE.MathUtils.damp(forwardSpeed, targetSpeed, acceleration, dt);
+        wheelMounts.forEach((wheel) => {
+          const mountX = position.x + rightX * wheel.x + forwardX * wheel.z;
+          const mountZ = position.z + rightZ * wheel.x + forwardZ * wheel.z;
+          const rayOrigin = { x: mountX, y: position.y - 0.12, z: mountZ };
+          const ray = new RAPIER.Ray(rayOrigin, { x: 0, y: -1, z: 0 });
+          const hit = world.castRay(
+            ray, WHEEL_RADIUS + SUSPENSION_REST + SUSPENSION_TRAVEL,
+            true, undefined, undefined, undefined, activeBody,
+          );
+          if (!hit) return;
 
-        // Steering is available at parking speed, then becomes calmer as speed rises.
-        const speedRatio = THREE.MathUtils.clamp(Math.abs(forwardSpeed) / maxForwardSpeed, 0, 1);
-        const steeringRate = steering
-          * THREE.MathUtils.lerp(1.65, 0.72, speedRatio)
-          * Math.sign(forwardSpeed || 1);
-        activeBody.setAngvel({ x: 0, y: steeringRate, z: 0 }, true);
-
-        // Remove sideways drift progressively while preserving forward momentum.
-        const lateralGrip = Math.min(1, THREE.MathUtils.lerp(9, 5.5, speedRatio) * dt);
-        const correctedLateral = lateralSpeed * (1 - lateralGrip);
-        activeBody.setLinvel({
-          x: forwardX * nextSpeed + rightX * correctedLateral,
-          y: velocity.y,
-          z: forwardZ * nextSpeed + rightZ * correctedLateral,
-        }, true);
-
-        // Keep the chassis supported by the road using four independent wheel rays.
-        const mounts = [
-          [-0.82, -1.34], [0.82, -1.34],
-          [-0.82, 1.34], [0.82, 1.34],
-        ] as const;
-        let support = 0;
-        mounts.forEach(([localX, localZ]) => {
-          const origin = {
-            x: activeBody.translation().x + rightX * localX + forwardX * localZ,
-            y: activeBody.translation().y - 0.12,
-            z: activeBody.translation().z + rightZ * localX + forwardZ * localZ,
+          const suspensionLength = THREE.MathUtils.clamp(hit.toi - WHEEL_RADIUS, 0, SUSPENSION_REST + SUSPENSION_TRAVEL);
+          const compression = SUSPENSION_REST - suspensionLength;
+          const contact = {
+            x: rayOrigin.x,
+            y: rayOrigin.y - hit.toi,
+            z: rayOrigin.z,
           };
-          const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 });
-          const hit = world.castRay(ray, 0.95, true, undefined, undefined, undefined, activeBody);
-          if (hit && hit.toi > 0.39 && hit.toi < 0.95) support += 1;
+          const rx = contact.x - position.x;
+          const ry = contact.y - position.y;
+          const rz = contact.z - position.z;
+          const pointVelocityX = velocity.x + angular.y * rz - angular.z * ry;
+          const pointVelocityY = velocity.y + angular.z * rx - angular.x * rz;
+          const pointVelocityZ = velocity.z + angular.x * ry - angular.y * rx;
+
+          const springForce = THREE.MathUtils.clamp(
+            compression * SUSPENSION_STIFFNESS - pointVelocityY * SUSPENSION_DAMPING,
+            0,
+            18_000,
+          );
+          const suspensionImpulse = springForce * dt;
+          if (suspensionImpulse > 0) {
+            activeBody.applyImpulseAtPoint(
+              { x: 0, y: suspensionImpulse, z: 0 },
+              contact,
+              true,
+            );
+          }
+
+          // Front wheels steer independently; rear wheels provide engine torque.
+          const wheelForwardX = forwardX * Math.cos(steerAngle) + rightX * Math.sin(steerAngle) * (wheel.front ? 1 : 0);
+          const wheelForwardZ = forwardZ * Math.cos(steerAngle) + rightZ * Math.sin(steerAngle) * (wheel.front ? 1 : 0);
+          const wheelRightX = wheelForwardZ;
+          const wheelRightZ = -wheelForwardX;
+          const longitudinalSpeed = pointVelocityX * wheelForwardX + pointVelocityZ * wheelForwardZ;
+          const lateralSpeed = pointVelocityX * wheelRightX + pointVelocityZ * wheelRightZ;
+          const normalImpulse = Math.max(suspensionImpulse, mass * 9.81 * dt * 0.12);
+          const lateralImpulse = THREE.MathUtils.clamp(
+            -lateralSpeed * mass * 0.16,
+            -normalImpulse * 1.15,
+            normalImpulse * 1.15,
+          );
+          activeBody.applyImpulseAtPoint(
+            { x: wheelRightX * lateralImpulse, y: 0, z: wheelRightZ * lateralImpulse },
+            contact,
+            true,
+          );
+
+          if (!wheel.front) {
+            const speedLimit = throttle >= 0 ? MAX_FORWARD_SPEED : MAX_REVERSE_SPEED;
+            const driveForce = Math.abs(forwardSpeed) < speedLimit || Math.sign(throttle) !== Math.sign(forwardSpeed)
+              ? throttle * 7_600
+              : 0;
+            const brakingForce = Math.abs(throttle) < 0.025
+              ? -Math.sign(longitudinalSpeed) * Math.min(Math.abs(longitudinalSpeed) * 1_900, 7_500)
+              : 0;
+            const driveImpulse = (driveForce + brakingForce) * dt;
+            activeBody.applyImpulseAtPoint(
+              { x: wheelForwardX * driveImpulse, y: 0, z: wheelForwardZ * driveImpulse },
+              contact,
+              true,
+            );
+          }
         });
-        if (support > 0 && velocity.y < 0) {
-          activeBody.applyImpulse({ x: 0, y: Math.min(velocity.y * -activeBody.mass() * 0.18, activeBody.mass() * 0.12), z: 0 }, true);
-        }
+
+        // Small aerodynamic drag prevents endless coasting without arcade speed snapping.
+        const drag = Math.min(1, dt * (0.12 + speedRatio * 0.035));
+        activeBody.setLinvel({
+          x: velocity.x * (1 - drag),
+          y: velocity.y,
+          z: velocity.z * (1 - drag),
+        }, true);
       }
 
-      accumulator = Math.min(accumulator + dt, fixedStep * 5);
+      accumulator = Math.min(accumulator + dt, FIXED_STEP * 5);
       let substeps = 0;
-      while (accumulator >= fixedStep && substeps < 5) {
-        world.timestep = fixedStep;
+      while (accumulator >= FIXED_STEP && substeps < 5) {
+        world.timestep = FIXED_STEP;
         world.step();
-        accumulator -= fixedStep;
+        accumulator -= FIXED_STEP;
         substeps += 1;
       }
     },
