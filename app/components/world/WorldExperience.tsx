@@ -2079,6 +2079,8 @@ export default function WorldExperience() {
           // Capture the grounded height before defining the collision callback;
           // TypeScript cannot preserve the activeVehicle narrowing inside closures.
           const vehicleGroundY = activeVehicle.position.y;
+          const vehicleStartX = activeVehicle.position.x;
+          const vehicleStartZ = activeVehicle.position.z;
           // Resolve each movement axis independently. A blocked corner can then
           // slide along a wall instead of cancelling all motion and trapping the car.
           const vehicleCollidesAt = (x: number, z: number) => {
@@ -2096,8 +2098,8 @@ export default function WorldExperience() {
                 if (nearbyBuildings) for (const collider of nearbyBuildings) {
                   if (collider.intersectsBox(candidate)) {
                     const current = new THREE.Box3(
-                      new THREE.Vector3(activeVehicle.position.x - ex, vehicleGroundY + 0.05, activeVehicle.position.z - ez),
-                      new THREE.Vector3(activeVehicle.position.x + ex, vehicleGroundY + 1.9, activeVehicle.position.z + ez),
+                      new THREE.Vector3(vehicleStartX - ex, vehicleGroundY + 0.05, vehicleStartZ - ez),
+                      new THREE.Vector3(vehicleStartX + ex, vehicleGroundY + 1.9, vehicleStartZ + ez),
                     );
                     // Imported vehicles can spawn slightly intersecting a coarse
                     // building proxy. Do not let that initial overlap freeze them.
