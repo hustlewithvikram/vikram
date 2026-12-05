@@ -45,6 +45,14 @@ export function createWorldAudio(): WorldAudio {
 
   let musicTimer: ReturnType<typeof setInterval> | null = null;
   let activeTrack: WorldMusicTrack | null = null;
+  let engineVolumeLevel = 0.75;
+  let engineActive = false;
+  let engineSpeed = 0;
+  let engineThrottle = 0;
+  const updateEngineLevel = () => {
+    const level = engineActive ? (0.055 + Math.min(36, Math.abs(engineSpeed)) * 0.0025 + Math.max(0, engineThrottle) * 0.012) * engineVolumeLevel : 0;
+    engineGain.gain.setTargetAtTime(level, context.currentTime, 0.12);
+  };
   let noteIndex = 0;
   let nextNoteTime = 0;
   const musicNodes = new Set<OscillatorNode>();
@@ -112,18 +120,21 @@ export function createWorldAudio(): WorldAudio {
       if (context.state !== "running") await context.resume();
     },
     setEngine: (speed, throttle, active) => {
+      engineSpeed = speed;
+      engineThrottle = throttle;
+      engineActive = active;
       const safeSpeed = Math.max(0, Math.min(36, Math.abs(speed)));
       const rpm = 42 + safeSpeed * 3.1 + Math.max(0, throttle) * 17;
       const now = context.currentTime;
       engineLow.frequency.setTargetAtTime(rpm, now, 0.075);
       engineHigh.frequency.setTargetAtTime(rpm * 2.04, now, 0.075);
       engineFilter.frequency.setTargetAtTime(360 + safeSpeed * 42, now, 0.09);
-      engineGain.gain.setTargetAtTime(active ? 0.055 + safeSpeed * 0.0025 : 0, now, 0.12);
+      updateEngineLevel();
     },
     playTrack,
     stopMusic,
     setMusicVolume: (volume) => musicGain.gain.setTargetAtTime(Math.max(0, Math.min(1, volume)) * 0.42, context.currentTime, 0.04),
-    setEngineVolume: (volume) => engineGain.gain.setTargetAtTime(Math.max(0, Math.min(1, volume)) * 0.14, context.currentTime, 0.04),
+    setEngineVolume: (volume) => { engineVolumeLevel = Math.max(0, Math.min(1, volume)); updateEngineLevel(); },
     dispose: () => {
       stopMusic();
       try { engineLow.stop(); engineHigh.stop(); } catch { /* already stopped */ }
