@@ -1814,7 +1814,9 @@ export default function WorldExperience() {
       }
 
       // Movement is relative to the camera's current heading, not the world's fixed axes.
-      direction.set(-Math.sin(input.cameraYaw), 0, -Math.cos(input.cameraYaw));
+      // cameraYaw is the actor's forward heading (the camera sits behind it).
+      // W/up must therefore move along +Z at yaw 0, matching the character and car models.
+      direction.set(Math.sin(input.cameraYaw), 0, Math.cos(input.cameraYaw));
       right.set(Math.cos(input.cameraYaw), 0, -Math.sin(input.cameraYaw));
       move.set(0, 0, 0)
         .addScaledVector(direction, forwardInput)
