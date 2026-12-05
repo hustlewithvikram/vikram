@@ -739,9 +739,11 @@ export default function WorldExperience() {
           object.receiveShadow = !isMobile;
           if (isParkedCar) {
             // The complete car hierarchy is reparented after traversal below.
-          } else if (name !== "Streets_And_Ground" && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
-            // Static mesh bounds cover buildings plus authored street furniture,
-            // bridge structures, barriers and other solid environment geometry.
+          } else if (!cityGroundMeshes.includes(object) && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
+            // Walkable terrain/road meshes get triangle-mesh physics below. Never
+            // turn their huge enclosing AABBs into solid obstacle boxes: those
+            // boxes span the entire hill and physically block the player from
+            // climbing onto the terrain they surround.
             const bounds = new THREE.Box3().setFromObject(object);
             if (!bounds.isEmpty()) (isBuilding ? cityBuildingColliders : cityObstacleColliders).push(bounds);
           }
