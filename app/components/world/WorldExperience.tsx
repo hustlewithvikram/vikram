@@ -1754,7 +1754,39 @@ export default function WorldExperience() {
       const x = tree.position.x, z = tree.position.z;
       staticObstacleBoxes.push(new THREE.Box3(new THREE.Vector3(x - 0.72, 0, z - 0.72), new THREE.Vector3(x + 0.72, 3.5, z + 0.72)));
     });
-    // Spatially bucket tree colliders too, so neither character nor vehicle
+    const addVehicleObstacle = (x: number, z: number, halfX: number, halfZ: number, height: number) => {
+      staticObstacleBoxes.push(new THREE.Box3(
+        new THREE.Vector3(x - halfX, 0, z - halfZ),
+        new THREE.Vector3(x + halfX, height, z + halfZ),
+      ));
+    };
+    // Street furniture and fixed roadside structures also block cars; without
+    // these proxies vehicles could pass through lamps, shelters and signals.
+    for (let row = -5; row <= 5; row++) {
+      for (const side of [-1, 1]) {
+        const x = row * 44 + side * 11.2;
+        for (let z = -220; z <= 220; z += 44) addVehicleObstacle(x, z, 0.22, 0.22, 5.6);
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      addVehicleObstacle(22 + Math.cos(angle) * 15, -22 + Math.sin(angle) * 15, 1.0, 0.55, 1.05);
+      if (i % 2 === 0) addVehicleObstacle(22 + Math.cos(angle) * 11, -22 + Math.sin(angle) * 11, 0.34, 0.34, 0.9);
+    }
+    for (let i = 0; i < 4; i++) addVehicleObstacle(-88 + (i - 1.5) * 7, 111, 1.0, 0.5, 1.0);
+    for (const [x, z] of [[-98, -204], [98, -116], [-98, 16], [98, 104], [-98, 192], [98, 236]] as [number, number][]) {
+      addVehicleObstacle(x, z, 2.0, 1.0, 2.6);
+      addVehicleObstacle(x + 2.25, z + 0.3, 0.34, 0.34, 0.9);
+    }
+    for (const [x, z] of [[-11, -132], [11, -44], [-11, 44], [11, 132], [-55, 0], [55, 88]] as [number, number][]) addVehicleObstacle(x, z, 0.3, 0.3, 4.0);
+    for (const [x, z] of [[-19, -86], [19, -174], [-63, 86], [63, 174], [-151, -42], [151, 42], [-239, 130], [239, -130]] as [number, number][]) addVehicleObstacle(x, z, 0.34, 0.34, 0.9);
+    for (const [x, z] of [[-19, -130], [19, -42], [-63, 130], [63, 218], [-195, 42], [195, -42]] as [number, number][]) addVehicleObstacle(x, z, 0.48, 0.42, 1.15);
+    for (const [x, z] of [[-10, -132], [10, 44], [-98, 0], [98, 88]] as [number, number][]) addVehicleObstacle(x, z, 0.7, 0.45, 2.8);
+    for (const [x, z] of [[-10, -46], [10, -46], [-10, 46], [10, 46], [-54, 2], [-54, -2], [54, 86], [54, 90], [-98, -42], [98, 42], [-142, 130], [142, -130]] as [number, number][]) {
+      addVehicleObstacle(x - 0.72, z, 0.16, 0.16, 0.9);
+      addVehicleObstacle(x + 0.72, z, 0.16, 0.16, 0.9);
+    }
+    // Spatial buckets keep collision checks local instead of scanning every prop.
     // movement needs to scan every static obstacle in the entire city.
     const staticObstacleBuckets = new Map<string, THREE.Box3[]>();
     for (const collider of staticObstacleBoxes) {
