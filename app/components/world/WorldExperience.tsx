@@ -447,7 +447,6 @@ function createAvatar(scene: THREE.Scene) {
  for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.18,.84,0);root.add(leg);cap(jeans,.17,.34,[0,-.2,0],leg);add(new THREE.BoxGeometry(.018,.42,.025),seam,leg,[side*.105,-.2,.145]);const knee=new THREE.Group();knee.position.y=-.42;leg.add(knee);cap(jeans,.125,.32,[0,-.18,0],knee);add(new THREE.CylinderGeometry(.13,.14,.1,12),gear,leg,[0,-.37,0]);const shoe=add(new RoundedBoxGeometry(.25,.17,.39,3,.045),shoes,knee,[0,-.42,.075]);shoe.rotation.x=-.035;add(new RoundedBoxGeometry(.27,.055,.41,3,.025),sole,knee,[0,-.51,.075]);add(new THREE.BoxGeometry(.2,.025,.11),seam,knee,[0,-.36,.13]);add(new RoundedBoxGeometry(.22,.2,.055,3,.025),gear,leg,[side*.045,-.18,.145]);add(new RoundedBoxGeometry(.16,.035,.02,2,.01),gearTrim,leg,[side*.045,-.12,.178]);for(let lace=0;lace<3;lace++)add(new THREE.BoxGeometry(.13,.012,.012),gearTrim,knee,[0,-.385-lace*.027,.267]);legPivots.push(leg);kneePivots.push(knee);}
  root.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=o.receiveShadow=true;});scene.add(root);return{root,torso,head,armPivots,forearmPivots,legPivots,kneePivots};
 }
-export default function WorldExperience() {
 
 const CITY_MAP_BUILDINGS = (() => {
   const buildings: { x: number; z: number; width: number; depth: number; floors: number; seed: number }[] = [];
@@ -475,6 +474,9 @@ const cityCompass = (heading: number) => {
 };
 
 
+export default function WorldExperience() {
+
+
   const mountRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState<StickState>({ visible: false, x: 0, y: 0, dx: 0, dy: 0 });
   const [sprinting, setSprinting] = useState(false);
@@ -482,7 +484,11 @@ const cityCompass = (heading: number) => {
   const [cityLoading, setCityLoading] = useState(true);
   const [mapTelemetry, setMapTelemetry] = useState({ x: 0, z: -220, heading: 0, driving: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general"); 
+  const mapVisibleRef = useRef(false);
+  useEffect(() => {
+    mapVisibleRef.current = settingsOpen && settingsTab === "map";
+  }, [settingsOpen, settingsTab]);
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [characterSelection, setCharacterSelection] = useState<"male" | "robot">("male");
   const characterSelectionRef = useRef<"male" | "robot">("male");
@@ -2219,15 +2225,17 @@ const cityCompass = (heading: number) => {
       // Publish the live world-space player pose to the settings map at a modest
       // cadence; the marker follows the same actor transform used by the 3D scene.
       mapTelemetryAccumulator += delta;
-      if (mapTelemetryAccumulator >= 0.12) {
+      if (mapTelemetryAccumulator >= 0.18) {
         mapTelemetryAccumulator = 0;
-        const mapActor = activeVehicle ?? avatar.root;
-        setMapTelemetry({
-          x: mapActor.position.x,
-          z: mapActor.position.z,
-          heading: mapActor.rotation.y,
-          driving: Boolean(activeVehicle),
-        });
+        if (mapVisibleRef.current) {
+          const mapActor = activeVehicle ?? avatar.root;
+          setMapTelemetry({
+            x: mapActor.position.x,
+            z: mapActor.position.z,
+            heading: mapActor.rotation.y,
+            driving: Boolean(activeVehicle),
+          });
+        }
       }
 
       const followTarget = activeVehicle ?? avatar.root;
@@ -2622,7 +2630,45 @@ const cityCompass = (heading: number) => {
                           <text x={cityMapX(-88)} y={cityMapY(113)} fill="#f1f0db" fontSize="4.8" textAnchor="middle">LAKE PARK</text>
                         </g>
 
-                        {/* Street furniture, marked junctions and shop-front blocks. */}
+                        {/* Zebra crossings match the six signalised junctions in the 3D street scene. */}
+                        {([[-132, -44], [-44, 44], [44, 132], [132, -132], [-220, 0], [220, 88]] as [number, number][]).map(([cx, cz], index) => <g key={`crossing-${index}`}>
+                          {[-1, 1].map((approach) => <g key={approach}>
+                            {Array.from({ length: 7 }, (_, stripe) => <rect key={stripe} x={cityMapX(cx + (stripe - 3) * .82) - .14} y={cityMapY(cz + approach * 5.1) - 4.58} width=".28" height="9.16" rx=".12" fill="#e5e2d5" opacity=".9" />)}
+                            {Array.from({ length: 7 }, (_, stripe) => <rect key={stripe} x={cityMapX(cx + approach * 5.1) - 4.58} y={cityMapY(cz + (stripe - 3) * .82) - .14} width="9.16" height=".28" rx=".12" fill="#e5e2d5" opacity=".9" />)}
+                          </g>)}
+                        </g>)}
+
+                        {/* Median planting and the roadside assets share the same world coordinates as the 3D scene. */}
+                        {Array.from({ length: 12 }, (_, i) => {
+                          const x = -242 + i * 44;
+                          return <g key={`median-${i}`}>
+                            <rect x={cityMapX(x - 14)} y={cityMapY(-.725)} width={28 * 400 / 620} height={1.45 * 400 / 620} rx=".5" fill="#4e5b3e" stroke="#8a887c" strokeWidth=".5" />
+                            {Array.from({ length: 8 }, (_, plant) => <circle key={plant} cx={cityMapX(x - 11.5 + plant * 3.25)} cy={cityMapY(plant % 2 === 0 ? -.18 : .18)} r=".8" fill="#78a16b" />)}
+                          </g>;
+                        })}
+                        {([[-98, -204], [98, -116], [-98, 16], [98, 104], [-98, 192], [98, 236]] as [number, number][]).map(([x, z], i) => <g key={`bus-stop-${i}`}>
+                          <rect x={cityMapX(x) - 2.25} y={cityMapY(z) - 1.6} width="4.5" height="3.2" rx=".65" fill="#8eb6ba" stroke="#344e51" strokeWidth=".65" opacity=".95" />
+                          <path d={`M${cityMapX(x) - 1.8} ${cityMapY(z) - 1.2}h3.6`} stroke="#e5eee6" strokeWidth=".45" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z) + 2.5} r="1" fill="#e2c78d" />
+                        </g>)}
+                        {([[-11, -132], [11, -44], [-11, 44], [11, 132], [-55, 0], [55, 88]] as [number, number][]).map(([x, z], i) => <g key={`traffic-light-${i}`}>
+                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r="1.65" fill="#202a2c" stroke="#e0d6bd" strokeWidth=".45" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z) - .65} r=".42" fill="#ed6a58" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r=".42" fill="#e7c15f" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z) + .65} r=".42" fill="#71bd83" />
+                        </g>)}
+                        {([[-19, -86], [19, -174], [-63, 86], [63, 174], [-151, -42], [151, 42], [-239, 130], [239, -130]] as [number, number][]).map(([x, z], i) => <g key={`hydrant-${i}`}>
+                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r="1.05" fill="#c95742" stroke="#f0c5a7" strokeWidth=".35" />
+                        </g>)}
+                        {([[-10, -132], [10, 44], [-98, 0], [98, 88]] as [number, number][]).map(([x, z], i) => <g key={`direction-sign-${i}`}>
+                          <rect x={cityMapX(x) - 1.8} y={cityMapY(z) - 1.1} width="3.6" height="2.2" rx=".45" fill="#315b62" stroke="#b7c6b7" strokeWidth=".4" />
+                          <path d={`M${cityMapX(x) - .9} ${cityMapY(z)}h1.8m-0.6-.6.6.6-.6.6`} fill="none" stroke="#e5eee6" strokeWidth=".4" />
+                        </g>)}
+                        {Array.from({ length: 8 }, (_, i) => {
+                          const angle = i * Math.PI / 4;
+                          return <circle key={`park-bench-${i}`} cx={cityMapX(22 + Math.cos(angle) * 15)} cy={cityMapY(-22 + Math.sin(angle) * 15)} r=".85" fill="#d0b18a" stroke="#4b4940" strokeWidth=".35" />;
+                        })}
+                                                {/* Street furniture, marked junctions and shop-front blocks. */}
                         {CITY_MAP_ROADS.map((center, i) => <g key={`junction-${center}`}>
                           {CITY_MAP_ROADS.map((cross, j) => <rect key={j} x={cityMapX(center) - 7.5 * 400 / 620} y={cityMapY(cross) - 7.5 * 400 / 620} width={15 * 400 / 620} height={15 * 400 / 620} fill="#454c4d" />)}
                           <path d={`M${cityMapX(center + 7.5)} 0V400 M${cityMapX(center - 7.5)} 0V400`} stroke="#8b8b80" strokeWidth=".35" />
