@@ -556,10 +556,12 @@ export default function WorldExperience() {
       // ignores back faces unless the material is double-sided, which previously
       // made terrain sampling silently return zero and left the city floating.
       cityGroundMesh.updateWorldMatrix(true, false);
-      cityGroundOrigin.set(x, 120, z);
+      // Cast from well above the tallest imported slope/structure. The old
+      // 120-unit origin could start below elevated terrain and miss the surface.
+      cityGroundOrigin.set(x, 1000, z);
       cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
       cityGroundRaycaster.near = 0;
-      cityGroundRaycaster.far = 240;
+      cityGroundRaycaster.far = 2000;
       const hits = cityGroundRaycaster.intersectObject(cityGroundMesh, false);
       const groundY = hits.find((hit) => Number.isFinite(hit.point.y))?.point.y;
       if (groundY !== undefined) {
@@ -607,6 +609,8 @@ export default function WorldExperience() {
             // the road/ground visible and make downward ground probes hit either side.
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach((material) => { material.side = THREE.DoubleSide; });
+          object.geometry.computeBoundingBox();
+          object.geometry.computeBoundingSphere();
             object.material = materials.length === 1 ? materials[0] : materials;
             object.updateWorldMatrix(true, false);
           }
@@ -1665,6 +1669,14 @@ export default function WorldExperience() {
         event.preventDefault();
         inputRef.current.keys[key] = true;
       }
+      if (key === "w" && !event.repeat) {
+        const now = performance.now();
+        if (now - (inputRef.current.lastForwardTap ?? 0) < 320) {
+          inputRef.current.keys.shift = true;
+          inputRef.current.doubleTapSprint = true;
+        }
+        inputRef.current.lastForwardTap = now;
+      }
       if (key === "e" && !event.repeat) {
         event.preventDefault();
         inputRef.current.vehicleAction = true;
@@ -1673,6 +1685,10 @@ export default function WorldExperience() {
     const onKeyUp = (event: KeyboardEvent) => {
       const key = getControlKey(event);
       inputRef.current.keys[key] = false;
+      if (key === "w" && inputRef.current.doubleTapSprint) {
+        inputRef.current.keys.shift = false;
+        inputRef.current.doubleTapSprint = false;
+      }
     };
     const onBlur = () => {
       inputRef.current.keys = {};
@@ -2050,9 +2066,9 @@ export default function WorldExperience() {
         );
         // Keep the proven arcade controller active while the Rapier vehicle
         // simulation is tuned and validated independently.
-        state.speed += vehicleThrottle * 28 * delta;
-          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.9995, delta * 60);
-          state.speed = THREE.MathUtils.clamp(state.speed, -10, 30);
+        state.speed += vehicleThrottle * 34 * delta;
+          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.994 : 0.9998, delta * 60);
+          state.speed = THREE.MathUtils.clamp(state.speed, -12, 34);
           const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
           activeVehicle.rotation.y += vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
           const yaw = activeVehicle.rotation.y;
@@ -2076,7 +2092,18 @@ export default function WorldExperience() {
                 const key = gx + "," + gz;
                 const nearbyBuildings = colliderBuckets.get(key);
                 if (nearbyBuildings) for (const collider of nearbyBuildings) {
-                  if (collider.intersectsBox(candidate)) return true;
+                  if (collider.intersectsBox(candidate)) {
+                    const current = new THREE.Box3(
+                      new THREE.Vector3(activeVehicle.position.x - ex, vehicleGroundY + 0.05, activeVehicle.position.z - ez),
+                      new THREE.Vector3(activeVehicle.position.x + ex, vehicleGroundY + 1.9, activeVehicle.position.z + ez),
+                    );
+                    // Imported vehicles can spawn slightly intersecting a coarse
+                    // building proxy. Do not let that initial overlap freeze them.
+                    if (!collider.intersectsBox(current)) return true;
+                    const before = current.clone().intersect(collider).getSize(new THREE.Vector3()).length();
+                    const after = candidate.clone().intersect(collider).getSize(new THREE.Vector3()).length();
+                    if (after >= before) return true;
+                  }
                 }
               }
             }
