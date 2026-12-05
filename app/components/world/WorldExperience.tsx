@@ -1639,7 +1639,8 @@ export default function WorldExperience() {
     proceduralCityObjects.forEach((object) => { object.visible = false; });
 
     const avatar = createAvatar(scene);
-    avatar.root.position.set(0, 0, 8);
+    // Start on the waterfront side of the city, close to the port promenade.
+    avatar.root.position.set(0, 0, -220);
     let playerAnimationMixer: THREE.AnimationMixer | null = null;
     let playerIdleAction: THREE.AnimationAction | null = null;
     let playerWalkAction: THREE.AnimationAction | null = null;
