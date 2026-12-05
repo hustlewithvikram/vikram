@@ -24,13 +24,14 @@ export type VehicleTransform = {
 export type RapierVehiclePhysics = {
   step: (delta: number, activeVehicleId: string | null, input: VehicleInput) => void;
   getTransform: (id: string) => VehicleTransform | null;
+  setTransform: (id: string, transform: VehicleTransform) => void;
   dispose: () => void;
 };
 
 const FIXED_STEP = 1 / 60;
 const WHEEL_RADIUS = 0.39;
-const SUSPENSION_REST = 0.43;
-const SUSPENSION_TRAVEL = 0.34;
+const SUSPENSION_REST = 0.52;
+const SUSPENSION_TRAVEL = 0.3;
 const SUSPENSION_STIFFNESS = 19_000;
 const SUSPENSION_DAMPING = 2_600;
 const MAX_FORWARD_SPEED = 27.5;
@@ -161,7 +162,7 @@ export async function createRapierVehiclePhysics(
         wheelMounts.forEach((wheel) => {
           const mountX = position.x + rightX * wheel.x + forwardX * wheel.z;
           const mountZ = position.z + rightZ * wheel.x + forwardZ * wheel.z;
-          const rayOrigin = { x: mountX, y: position.y - 0.12, z: mountZ };
+          const rayOrigin = { x: mountX, y: position.y + 0.1, z: mountZ };
           const ray = new RAPIER.Ray(rayOrigin, { x: 0, y: -1, z: 0 });
           const hit = world.castRay(
             ray, WHEEL_RADIUS + SUSPENSION_REST + SUSPENSION_TRAVEL,
@@ -252,6 +253,19 @@ export async function createRapierVehiclePhysics(
       }
     },
     getTransform,
+    setTransform(id, transform) {
+      const body = bodies.get(id);
+      if (!body) return;
+      body.setTranslation({ x: transform.x, y: transform.y, z: transform.z }, true);
+      body.setRotation({
+        x: 0,
+        y: Math.sin(transform.rotation / 2),
+        z: 0,
+        w: Math.cos(transform.rotation / 2),
+      }, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    },
     dispose() {
       world.free();
       bodies.clear();
