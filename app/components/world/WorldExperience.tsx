@@ -1919,8 +1919,12 @@ export default function WorldExperience() {
         // Keep the proven axis-separated resolver for on-foot movement.
         if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
         if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
-        const facing = Math.atan2(move.x, move.z);
-        avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, facing, 12, delta);
+        // Third-person controls: W/S move along the camera's forward axis,
+        // while A/D strafe without rotating the character or changing the camera basis.
+        // Only align the character to the camera heading when moving forward.
+        if (forwardInput > 0.04) {
+          avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, input.cameraYaw, 14, delta);
+        }
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
       }
       // Animate wheel rotation from actual vehicle speed; front wheels also steer.
@@ -1953,11 +1957,14 @@ export default function WorldExperience() {
       // it at the opposite end of the vehicle; turns are eased to avoid snapping.
       const followHeading = activeVehicle
         ? activeVehicle.rotation.y + (vehicleState.get(activeVehicle)!.speed < -0.65 ? Math.PI : 0)
-        : avatar.root.rotation.y;
+        : input.cameraYaw;
       const yawDelta = Math.atan2(Math.sin(followHeading - input.cameraYaw), Math.cos(followHeading - input.cameraYaw));
       const userLooking = input.mouseLooking || Array.from(input.touches.values()).some((touch) => touch.role === "look");
-      if (!userLooking) {
-        input.cameraYaw += yawDelta * (1 - Math.exp(-(activeVehicle ? 3.8 : 2.8) * delta));
+      // On foot, cameraYaw is the control reference: do not feed character
+      // strafing/turning back into it or A/D will rotate the movement axes.
+      // Vehicles retain automatic heading-follow for a smooth driving camera.
+      if (activeVehicle && !userLooking) {
+        input.cameraYaw += yawDelta * (1 - Math.exp(-3.8 * delta));
       }
       const followDistance = THREE.MathUtils.clamp(input.cameraDistance + input.zoom - 8.5, 4, 18);
       const horizontal = Math.cos(input.cameraPitch) * followDistance;
