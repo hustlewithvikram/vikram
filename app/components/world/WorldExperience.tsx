@@ -1982,12 +1982,21 @@ export default function WorldExperience() {
               break;
             }
           }
-          // Last resort: return to the most recent safe walking position.
+          // Last resort: always allow the player to leave a vehicle. Prefer the
+          // last safe foot position; otherwise place them beside the vehicle.
           if (!exitPosition && !collidesAt(lastOnFootPosition.x, lastOnFootPosition.z, vehicle)) {
             exitPosition = lastOnFootPosition.clone();
           }
+          if (!exitPosition) {
+            const fallbackX = vehicle.position.x + Math.cos(yaw) * (carHalfWidth + 1.25);
+            const fallbackZ = vehicle.position.z - Math.sin(yaw) * (carHalfWidth + 1.25);
+            exitPosition = new THREE.Vector3(fallbackX, getCityGroundHeight(fallbackX, fallbackZ), fallbackZ);
+          }
           if (exitPosition) {
+            if (cityAssetLoaded) exitPosition.y = getCityGroundHeight(exitPosition.x, exitPosition.z);
             avatar.root.position.copy(exitPosition);
+            characterGroundY = exitPosition.y;
+            rapierCharacterPhysics?.setGroundHeight(characterGroundY);
             avatar.root.visible = true;
             activeVehicle = null;
             vehicleState.get(vehicle)!.speed = 0;
@@ -2029,13 +2038,21 @@ export default function WorldExperience() {
         const state = vehicleState.get(activeVehicle)!;
         // The car model faces local +Z and the arcade controller advances along +Z at yaw 0.
         // Keep keyboard and joystick axes in their natural direction: up/W = forward, right/D = right.
-        const vehicleThrottle = forwardInput;
-        const vehicleSteering = -sideInput;
+        // Read the live controls directly while driving so throttle and steering
+        // remain independent of the on-foot movement vector.
+        const vehicleThrottle = THREE.MathUtils.clamp(
+          (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - input.joystickY,
+          -1, 1,
+        );
+        const vehicleSteering = -THREE.MathUtils.clamp(
+          (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + input.joystickX,
+          -1, 1,
+        );
         // Keep the proven arcade controller active while the Rapier vehicle
         // simulation is tuned and validated independently.
-        state.speed += vehicleThrottle * 22 * delta;
-          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.999, delta * 60);
-          state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
+        state.speed += vehicleThrottle * 28 * delta;
+          state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.9995, delta * 60);
+          state.speed = THREE.MathUtils.clamp(state.speed, -10, 30);
           const speedFactor = THREE.MathUtils.clamp(Math.abs(state.speed) / 5, 0.32, 1);
           activeVehicle.rotation.y += vehicleSteering * speedFactor * Math.sign(state.speed || 1) * 1.9 * delta;
           const yaw = activeVehicle.rotation.y;
@@ -2059,10 +2076,6 @@ export default function WorldExperience() {
                 const key = gx + "," + gz;
                 const nearbyBuildings = colliderBuckets.get(key);
                 if (nearbyBuildings) for (const collider of nearbyBuildings) {
-                  if (collider.intersectsBox(candidate)) return true;
-                }
-                const nearbyTrees = staticObstacleBuckets.get(key);
-                if (nearbyTrees) for (const collider of nearbyTrees) {
                   if (collider.intersectsBox(candidate)) return true;
                 }
               }
