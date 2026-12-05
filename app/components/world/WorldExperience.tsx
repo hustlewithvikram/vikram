@@ -2563,18 +2563,20 @@ export default function WorldExperience() {
                         <text x="388" y="14" textAnchor="end" fill="#e3f1ed" fontSize="6">N ↑</text>
 
                         {/* Continuous promenade and the exact seven pier footprints. */}
-                        <rect x="0" y={cityMapY(-257)} width="400" height="8" fill="#c5b69c" />
+                        <rect x="0" y={cityMapY(-257)} width="400" height={14 * 400 / 620} fill="#c5b69c" />
                         {[-252, -168, -84, 0, 84, 168, 252].map((x, index) => {
                           const length = index % 3 === 0 ? 76 : 62;
                           const w = 17 * 400 / 620;
                           const h = length * 400 / 620;
+                          const warehouseDepth = 22 + (index % 3) * 4;
                           const px = cityMapX(x) - w / 2;
                           const py = cityMapY(-292) - h / 2;
                           return <g key={`pier-${index}`}>
                             <rect x={px} y={py} width={w} height={h} rx="1.4" fill="#827b6e" stroke="#d0c3a9" strokeWidth=".8" />
                             <path d={`M${px + 1.4} ${py + 2}V${py + h - 2} M${px + w - 1.4} ${py + 2}V${py + h - 2}`} stroke="#4e5b60" strokeWidth="1.1" />
+                            {Array.from({ length: 8 }, (_, post) => <circle key={`mooring-${post}`} cx={cityMapX(x + (post % 2 === 0 ? -8.55 : 8.55))} cy={cityMapY(-264 - post * 8)} r=".65" fill="#4e5b60" stroke="#c4b69d" strokeWidth=".25" />)}
                             {index % 2 === 0 && <g>
-                              <rect x={cityMapX(x) - 5.25 * 400 / 620} y={cityMapY(-291) - 12 * 400 / 620} width={10.5 * 400 / 620} height={24 * 400 / 620} fill="#b7a58d" stroke="#625f57" strokeWidth=".7" />
+                              <rect x={cityMapX(x) - 5.25 * 400 / 620} y={cityMapY(-291) - warehouseDepth / 2 * 400 / 620} width={10.5 * 400 / 620} height={warehouseDepth * 400 / 620} fill="#b7a58d" stroke="#625f57" strokeWidth=".7" />
                               <path d={`M${cityMapX(x) - 5.2 * 400 / 620} ${cityMapY(-291) - 12 * 400 / 620}h${10.4 * 400 / 620}`} stroke="#525b5e" strokeWidth="1.1" />
                             </g>}
                             {Array.from({ length: 4 }, (_, lamp) => <circle key={lamp} cx={cityMapX(x - 6.5)} cy={cityMapY(-270 - lamp * 15)} r="1.1" fill="#f3d48d" />)}
@@ -2669,6 +2671,7 @@ export default function WorldExperience() {
                           const angle = i * Math.PI / 4;
                           return <circle key={`park-bench-${i}`} cx={cityMapX(22 + Math.cos(angle) * 15)} cy={cityMapY(-22 + Math.sin(angle) * 15)} r=".85" fill="#d0b18a" stroke="#4b4940" strokeWidth=".35" />;
                         })}
+                        {Array.from({ length: 4 }, (_, i) => <rect key={`lake-bench-${i}`} x={cityMapX(-88 + (i - 1.5) * 7) - .9} y={cityMapY(111) - .35} width="1.8" height=".7" rx=".25" fill="#d0b18a" stroke="#4b4940" strokeWidth=".3" />)}
                         {/* Streetlights are plotted at the same 11-by-11 positions as the 3D instanced lights. */}
                         {Array.from({ length: 11 }, (_, row) => Array.from({ length: 11 }, (_, column) =>
                           [-1, 1].map((side) => {
@@ -2717,10 +2720,10 @@ export default function WorldExperience() {
                     </div>
                     <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
                       <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Facing</p>
-                      <p className="mt-1 text-sm font-semibold">{cityCompass(mapTelemetry.heading)}</p>
+                      <p className="mt-1 text-sm font-semibold">{cityCompass(mapTelemetry.heading)} · {((180 - mapTelemetry.heading * 180 / Math.PI + 360) % 360).toFixed(0)}°</p>
                     </div>
                   </div>
-                  <p className="text-[10px] leading-relaxed text-white/40">The blue marker shows the live player or vehicle position. Its arrow points in the direction the active character or vehicle is facing. Coordinates are world-space units, not GPS coordinates.</p>
+                  <p className="text-[10px] leading-relaxed text-white/40">The blue marker shows the live player or vehicle position. Its arrow follows the on-foot view direction or the vehicle heading. X, Y and Z are exact simulation coordinates, not GPS coordinates.</p>
                 </div>
               )}
               {settingsTab === "character" && <div className="space-y-4">
