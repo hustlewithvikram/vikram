@@ -1817,7 +1817,9 @@ export default function WorldExperience() {
       // cameraYaw is the actor's forward heading (the camera sits behind it).
       // W/up must therefore move along +Z at yaw 0, matching the character and car models.
       direction.set(Math.sin(input.cameraYaw), 0, Math.cos(input.cameraYaw));
-      right.set(Math.cos(input.cameraYaw), 0, -Math.sin(input.cameraYaw));
+      // In this third-person setup the camera is behind the actor, so screen-right
+      // is the negative local-X side when facing +Z. Keep A/D aligned to the view.
+      right.set(-Math.cos(input.cameraYaw), 0, Math.sin(input.cameraYaw));
       move.set(0, 0, 0)
         .addScaledVector(direction, forwardInput)
         .addScaledVector(right, sideInput);
