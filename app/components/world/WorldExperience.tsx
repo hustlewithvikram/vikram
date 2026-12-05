@@ -552,239 +552,32 @@ export default function WorldExperience() {
     );
     scene.add(sunOrb, moonOrb);
 
-    // Keep the procedural city as a load-failure fallback while the authored GLB loads.
-    const proceduralCityStartIndex = scene.children.length;
-    let proceduralCityObjects: THREE.Object3D[] = [];
-    let cityAssetRoot: THREE.Group | null = null;
+    // The playable city is generated locally. No external city map or GLB is loaded.
     const cityGroundMeshes: THREE.Mesh[] = [];
     let lastValidCityGroundHeight: number | null = null;
     let cityAssetLoaded = false;
     let worldDisposed = false;
     let primaryDriveableCar: THREE.Group | null = null;
-    const importedDriveableCars: THREE.Group[] = [];
-    const cityBuildingColliders: THREE.Box3[] = [];
-    const cityObstacleColliders: THREE.Box3[] = [];
     const cityGroundRaycaster = new THREE.Raycaster();
     const cityGroundOrigin = new THREE.Vector3();
     const cityGroundDown = new THREE.Vector3(0, -1, 0);
     const getCityGroundHeight = (x: number, z: number) => {
-      if (cityGroundMeshes.length === 0) return lastValidCityGroundHeight ?? 0;
-
-      // Terrain is split across nested GLB meshes. Refresh their complete world
-      // transforms before probing so slopes are sampled in the same coordinates
-      // as the player.
-      cityGroundMeshes.forEach((mesh) => mesh.updateWorldMatrix(true, false));
+      if (cityGroundMeshes.length === 0) return lastValidCityGroundHeight ?? -0.08;
+      scene.updateMatrixWorld(true);
       cityGroundRaycaster.near = 0;
-      cityGroundRaycaster.far = 2000;
-
-      const probe = (probeX: number, probeZ: number) => {
-        cityGroundOrigin.set(probeX, 1000, probeZ);
-        cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
-        const hits = cityGroundRaycaster.intersectObjects(cityGroundMeshes, true);
-        const hit = hits.find((entry) =>
-          Number.isFinite(entry.point.y) &&
-          entry.point.y < 1000 &&
-          entry.point.y > -1000
-        );
-        return hit?.point.y;
-      };
-
-      // The ground directly under the player's feet is authoritative. The old
-      // implementation accepted the first successful offset probe, which could
-      // be downhill and pull the character beneath an uphill terrain surface.
-      const centerHeight = probe(x, z);
-      if (centerHeight !== undefined) {
-        lastValidCityGroundHeight = centerHeight;
-        return centerHeight;
+      cityGroundRaycaster.far = 1200;
+      cityGroundOrigin.set(x, 600, z);
+      cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
+      const hits = cityGroundRaycaster.intersectObjects(cityGroundMeshes, false);
+      const hit = hits.find((entry) => Number.isFinite(entry.point.y) && entry.point.y > -20 && entry.point.y < 100);
+      if (hit) {
+        lastValidCityGroundHeight = hit.point.y;
+        return hit.point.y;
       }
-
-      // Only use a nearby fallback for triangle seams/holes. Choose the closest
-      // successful sample rather than whichever offset happened to be listed first.
-      const fallbackOffsets: [number, number][] = [
-        [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35],
-        [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8],
-        [1.25, 0], [-1.25, 0], [0, 1.25], [0, -1.25],
-        [1.25, 1.25], [-1.25, 1.25], [1.25, -1.25], [-1.25, -1.25],
-      ];
-      let nearestHeight: number | undefined;
-      let nearestDistance = Infinity;
-      for (const [offsetX, offsetZ] of fallbackOffsets) {
-        const distance = offsetX * offsetX + offsetZ * offsetZ;
-        if (distance >= nearestDistance) continue;
-        const height = probe(x + offsetX, z + offsetZ);
-        if (height === undefined) continue;
-        nearestHeight = height;
-        nearestDistance = distance;
-      }
-
-      if (nearestHeight !== undefined) {
-        lastValidCityGroundHeight = nearestHeight;
-        return nearestHeight;
-      }
-
-      // A tiny seam must not reset the character to world zero.
-      return lastValidCityGroundHeight ?? 0;
+      return lastValidCityGroundHeight ?? -0.08;
     };
     let resolveCityAssetReady!: () => void;
     const cityAssetReady = new Promise<void>((resolve) => { resolveCityAssetReady = resolve; });
-    const activateCityAsset = () => {
-      if (!cityAssetRoot) return;
-      proceduralCityObjects.forEach((object) => { object.visible = false; });
-      if (primaryDriveableCar) {
-        primaryDriveableCar.visible = true;
-        primaryDriveableCar.position.set(0, getCityGroundHeight(0, 0), 0);
-        primaryDriveableCar.rotation.y = 0;
-      }
-      cityAssetRoot.visible = true;
-    };
-    const cityLoader = new GLTFLoader();
-    cityLoader.load(
-      "/models/san-francisco-hill-district.glb",
-      (gltf) => {
-        if (worldDisposed) {
-          resolveCityAssetReady();
-          return;
-        }
-        const root = gltf.scene;
-        // Cancel the source scene's 6.5-unit root lift. Keep its road grid aligned
-        // with the existing spawn at the center of the authored street network.
-        root.position.set(0, -6.5, 0);
-        root.updateMatrixWorld(true);
-        const parkedCarRoots: THREE.Object3D[] = [];
-        root.traverse((object) => {
-          if (/Parked_Car/i.test(object.name) && object !== root) {
-            let hasMatchingAncestor = false;
-            let parent = object.parent;
-            while (parent && parent !== root) {
-              if (/Parked_Car/i.test(parent.name)) { hasMatchingAncestor = true; break; }
-              parent = parent.parent;
-            }
-            if (!hasMatchingAncestor) parkedCarRoots.push(object);
-          }
-        });
-        const parkedCarRootSet = new Set(parkedCarRoots);
-        // Some source GLBs export the roof/body under "Parked_Car" but export
-        // wheels, bumpers and other pieces as siblings. Build a per-car assembly
-        // from nearby compact meshes before moving anything out of the source tree.
-        root.updateMatrixWorld(true);
-        const parkedCarPartSets = new Map<THREE.Object3D, Set<THREE.Object3D>>();
-        const parkedCarPartOwners = new Map<THREE.Object3D, THREE.Object3D>();
-        const parkedCarAssemblyBounds = new Map<THREE.Object3D, THREE.Box3>();
-        parkedCarRoots.forEach((carRoot) => {
-          const bounds = new THREE.Box3().setFromObject(carRoot);
-          bounds.expandByVector(new THREE.Vector3(1.35, 1.15, 1.55));
-          parkedCarAssemblyBounds.set(carRoot, bounds);
-          parkedCarPartSets.set(carRoot, new Set());
-        });
-        const isDescendantOfParkedCarRoot = (object: THREE.Object3D) => {
-          let current: THREE.Object3D | null = object;
-          while (current && current !== root) {
-            if (parkedCarRootSet.has(current)) return true;
-            current = current.parent;
-          }
-          return false;
-        };
-        root.traverse((object) => {
-          if (!(object instanceof THREE.Mesh) || isDescendantOfParkedCarRoot(object)) return;
-          const partBounds = new THREE.Box3().setFromObject(object);
-          if (partBounds.isEmpty()) return;
-          const size = partBounds.getSize(new THREE.Vector3());
-          // Exclude road/building/landscape meshes; car components are compact.
-          if (size.x > 3.2 || size.y > 2.8 || size.z > 3.8) return;
-          const center = partBounds.getCenter(new THREE.Vector3());
-          let owner: THREE.Object3D | null = null;
-          let bestDistance = Infinity;
-          for (const carRoot of parkedCarRoots) {
-            const assemblyBounds = parkedCarAssemblyBounds.get(carRoot)!;
-            if (!assemblyBounds.intersectsBox(partBounds)) continue;
-            const carCenter = new THREE.Box3().setFromObject(carRoot).getCenter(new THREE.Vector3());
-            const distance = center.distanceToSquared(carCenter);
-            if (distance < bestDistance) {
-              owner = carRoot;
-              bestDistance = distance;
-            }
-          }
-          if (owner) {
-            parkedCarPartSets.get(owner)!.add(object);
-            parkedCarPartOwners.set(object, owner);
-          }
-        });
-        const isInsideParkedCar = (object: THREE.Object3D) => {
-          let current: THREE.Object3D | null = object;
-          while (current && current !== root) {
-            if (parkedCarRootSet.has(current) || parkedCarPartOwners.has(current)) return true;
-            current = current.parent;
-          }
-          return false;
-        };
-        root.traverse((object) => {
-          if (!(object instanceof THREE.Mesh)) return;
-          const name = object.name;
-          const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
-          const isParkedCar = isInsideParkedCar(object);
-          if (name === "Streets_And_Ground") {
-            // Terrain triangles in this asset are not consistently wound. Make
-            // every authored walkable surface double-sided for reliable probes.
-          }
-          if (/^(Streets?_And_Ground|.*Terrain.*|.*Road.*|.*Sidewalk.*|.*Pavement.*)$/i.test(name)) {
-            cityGroundMeshes.push(object);
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => { material.side = THREE.DoubleSide; });
-            object.geometry.computeBoundingBox();
-            object.geometry.computeBoundingSphere();
-            object.material = materials.length === 1 ? materials[0] : materials;
-            object.updateWorldMatrix(true, false);
-          }
-          object.castShadow = !isMobile && (isBuilding || /Tree|Palm|Street_Lamp|Gas_Lamp/.test(name));
-          object.receiveShadow = !isMobile;
-          if (isParkedCar) {
-            // The complete car hierarchy is reparented after traversal below.
-          } else if (!cityGroundMeshes.includes(object) && !/Leaf|Foliage|Window|Glass|Facade|Sign|Decal|Water|Sky|Light|Particle/i.test(name)) {
-            // Walkable terrain/road meshes get triangle-mesh physics below. Never
-            // turn their huge enclosing AABBs into solid obstacle boxes: those
-            // boxes span the entire hill and physically block the player from
-            // climbing onto the terrain they surround.
-            const bounds = new THREE.Box3().setFromObject(object);
-            if (!bounds.isEmpty()) (isBuilding ? cityBuildingColliders : cityObstacleColliders).push(bounds);
-          }
-        });
-        // Wrap each parked-car mesh only after traversal, preserving its authored
-        // world transform and leaving the rest of the imported scene untouched.
-        parkedCarRoots.forEach((carRoot) => {
-          const worldPosition = carRoot.getWorldPosition(new THREE.Vector3());
-          const worldQuaternion = carRoot.getWorldQuaternion(new THREE.Quaternion());
-          const worldScale = carRoot.getWorldScale(new THREE.Vector3());
-          const vehicle = new THREE.Group();
-          vehicle.name = `Driveable_${carRoot.name}_${importedDriveableCars.length + 1}`;
-          vehicle.position.copy(worldPosition);
-          vehicle.quaternion.copy(worldQuaternion);
-          vehicle.scale.copy(worldScale);
-          scene.add(vehicle);
-          vehicle.attach(carRoot);
-          // Reparent detached sibling components into the same vehicle root.
-          // attach() preserves each part's world transform, so wheels/body stay
-          // aligned while the complete car is driven as one object.
-          parkedCarPartSets.get(carRoot)?.forEach((part) => vehicle.attach(part));
-          importedDriveableCars.push(vehicle);
-        });
-        cityAssetRoot = root;
-        cityAssetLoaded = true;
-        // Attach the imported hierarchy before sampling its walkable meshes.
-        // This guarantees every ground ray uses the final scene-graph transforms.
-        scene.add(root);
-        scene.updateMatrixWorld(true);
-        activateCityAsset();
-        setCityLoading(false);
-        resolveCityAssetReady();
-      },
-      undefined,
-      (error) => {
-        console.warn("San Francisco city asset failed to load; restoring the procedural fallback.", error);
-        proceduralCityObjects.forEach((object) => { object.visible = true; });
-        setCityLoading(false);
-        resolveCityAssetReady();
-      },
-    );
 
     const groundMat = new THREE.MeshStandardMaterial({ color: 0xaaa28f, roughness: 0.94, metalness: 0.015 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(620, 620), groundMat);
@@ -792,6 +585,7 @@ export default function WorldExperience() {
     ground.position.y = -0.08;
     ground.receiveShadow = true;
     scene.add(ground);
+    cityGroundMeshes.push(ground);
 
     // Build the street network from straight road segments and explicit junction
     // squares. No perpendicular road planes or sidewalk strips overlap each other.
@@ -862,6 +656,7 @@ export default function WorldExperience() {
       const roadNetwork = new THREE.Mesh(roadGeometry, asphalt);
       roadNetwork.receiveShadow = true;
       scene.add(roadNetwork);
+      cityGroundMeshes.push(roadNetwork);
     }
     const pavementGeometry = mergeGeometries(pavementGeometries, false);
     pavementGeometries.forEach((geometry) => geometry.dispose());
@@ -870,6 +665,7 @@ export default function WorldExperience() {
       const pavementNetwork = new THREE.Mesh(pavementGeometry, pavement);
       pavementNetwork.receiveShadow = true;
       scene.add(pavementNetwork);
+      cityGroundMeshes.push(pavementNetwork);
     }
 
     // Raised kerbs and restrained edge lines follow the exact same straight
@@ -1615,14 +1411,44 @@ export default function WorldExperience() {
     const carHalfWidth = 1.18, carHalfLength = 2.35;
 
     // A wide waterfront opens up the edge of the city.
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(620, 85), new THREE.MeshStandardMaterial({ color: 0x547f8d, roughness: 0.28, metalness: 0.15 }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(760, 150), new THREE.MeshStandardMaterial({ color: 0x47798b, roughness: 0.24, metalness: 0.18 }));
     water.rotation.x = -Math.PI / 2;
-    water.position.set(0, -0.12, -300);
+    water.position.set(0, -0.18, -325);
     scene.add(water);
-    const promenade = new THREE.Mesh(new THREE.PlaneGeometry(620, 12), pavement);
+    const promenade = new THREE.Mesh(new THREE.PlaneGeometry(620, 14), pavement);
     promenade.rotation.x = -Math.PI / 2;
-    promenade.position.set(0, 0.02, -250);
+    promenade.position.set(0, 0.025, -250);
     scene.add(promenade);
+    cityGroundMeshes.push(promenade);
+
+    // Finger piers follow the Embarcadero waterfront pattern and extend into the bay.
+    const pierDeckMaterial = new THREE.MeshStandardMaterial({ color: 0x827b6e, roughness: 0.88 });
+    const pierEdgeMaterial = new THREE.MeshStandardMaterial({ color: 0x4e5b60, metalness: 0.62, roughness: 0.42 });
+    const pierWarehouseMaterial = new THREE.MeshStandardMaterial({ color: 0xb7a58d, roughness: 0.84 });
+    const pierRoofMaterial = new THREE.MeshStandardMaterial({ color: 0x525b5e, metalness: 0.34, roughness: 0.68 });
+    const pierCenters = [-252, -168, -84, 0, 84, 168, 252];
+    pierCenters.forEach((x, index) => {
+      const length = index % 3 === 0 ? 76 : 62;
+      addBox(scene, x, 0.18, -292, 17, 0.48, length, pierDeckMaterial, false);
+      addBox(scene, x - 8.35, 0.35, -292, 0.28, 0.7, length, pierEdgeMaterial, false);
+      addBox(scene, x + 8.35, 0.35, -292, 0.28, 0.7, length, pierEdgeMaterial, false);
+      for (let post = 0; post < 8; post++) {
+        const z = -264 - post * 8;
+        addBox(scene, x - 8.55, 0.72, z, 0.42, 1.25, 0.42, pierEdgeMaterial, false);
+        addBox(scene, x + 8.55, 0.72, z, 0.42, 1.25, 0.42, pierEdgeMaterial, false);
+      }
+      if (index % 2 === 0) {
+        const warehouseWidth = 10.5;
+        const warehouseDepth = 22 + (index % 3) * 4;
+        addBox(scene, x, 2.2, -291, warehouseWidth, 4.0, warehouseDepth, pierWarehouseMaterial, true);
+        addBox(scene, x, 4.28, -291, warehouseWidth + 0.6, 0.22, warehouseDepth + 0.6, pierRoofMaterial, false);
+      }
+      for (let lamp = 0; lamp < 4; lamp++) {
+        const z = -270 - lamp * 15;
+        addBox(scene, x - 6.5, 2.4, z, 0.16, 4.6, 0.16, pierEdgeMaterial, false);
+        addBox(scene, x - 6.5, 4.72, z, 1.25, 0.12, 0.34, pierRoofMaterial, false);
+      }
+    });
     for (let x = -290; x <= 290; x += 9) {
       windTrees.push(createTree(scene, x, -242, 0.9, trunkMat, leafMat));
     }
@@ -1663,11 +1489,12 @@ export default function WorldExperience() {
     }
     scene.add(railPosts, railTop, railMid);
 
-    // Snapshot only the generated city layer; lighting, sky and the player stay separate.
-    proceduralCityObjects = scene.children.slice(proceduralCityStartIndex);
-    // Keep the procedural environment as an error fallback, but do not flash it
-    // while the authored city GLB is downloading and initializing.
-    proceduralCityObjects.forEach((object) => { object.visible = false; });
+    // This generated environment is the primary city, not a hidden fallback.
+    cityAssetLoaded = true;
+    scene.updateMatrixWorld(true);
+    lastValidCityGroundHeight = getCityGroundHeight(0, -220);
+    resolveCityAssetReady();
+    setCityLoading(false);
 
     const avatar = createAvatar(scene);
     maleCharacterPartsRef.current = [...avatar.root.children];
@@ -1721,26 +1548,6 @@ export default function WorldExperience() {
     // Cars use rotated world-space bounds, refreshed every frame for moving traffic.
     const carBounds = new Map<THREE.Group, THREE.Box3>();
     [...parkedCars, ...traffic].forEach((car) => carBounds.set(car, new THREE.Box3()));
-    void cityAssetReady.then(() => {
-      if (!cityAssetLoaded) return;
-      // The imported map is authoritative: hide every procedural vehicle and
-      // register every authored parked car as enterable and driveable.
-      for (const car of allCars) {
-        car.visible = false;
-        carBounds.delete(car);
-      }
-      parkedCars.splice(0, parkedCars.length);
-      traffic.splice(0, traffic.length);
-      allCars.splice(0, allCars.length);
-      importedDriveableCars.forEach((car) => {
-        car.visible = true;
-        parkedCars.push(car);
-        allCars.push(car);
-        vehicleState.set(car, { speed: 0 });
-        carBounds.set(car, new THREE.Box3());
-      });
-      primaryDriveableCar = importedDriveableCars[0] ?? null;
-    });
     windTrees.forEach((tree) => {
       const x = tree.position.x, z = tree.position.z;
       staticObstacleBoxes.push(new THREE.Box3(new THREE.Vector3(x - 0.72, 0, z - 0.72), new THREE.Vector3(x + 0.72, 3.5, z + 0.72)));
@@ -1761,35 +1568,8 @@ export default function WorldExperience() {
     // Keep the existing resolver as a fallback if Rapier WASM initialization fails.
     void cityAssetReady
       .then(() => {
-        if (cityAssetLoaded) {
-          // Replace fallback-city collision data with colliders from the imported scene.
-          buildingColliders.length = 0;
-          colliderBuckets.clear();
-          staticObstacleBoxes.length = 0;
-          staticObstacleBuckets.clear();
-          for (const collider of cityBuildingColliders) {
-            buildingColliders.push(collider);
-            const center = collider.getCenter(new THREE.Vector3());
-            const key = `${Math.round(center.x / 44)},${Math.round(center.z / 44)}`;
-            const bucket = colliderBuckets.get(key);
-            if (bucket) bucket.push(collider);
-            else colliderBuckets.set(key, [collider]);
-          }
-          for (const collider of cityObstacleColliders) {
-            staticObstacleBoxes.push(collider);
-            const center = collider.getCenter(new THREE.Vector3());
-            const key = `${Math.round(center.x / 44)},${Math.round(center.z / 44)}`;
-            const bucket = staticObstacleBuckets.get(key);
-            if (bucket) bucket.push(collider);
-            else staticObstacleBuckets.set(key, [collider]);
-          }
-        }
-        // Re-snap the spawn only after the imported city is attached to the
-        // scene graph and its world matrices have been updated.
-        const startGroundY = cityAssetLoaded
-          ? getCityGroundHeight(avatar.root.position.x, avatar.root.position.z)
-          : avatar.root.position.y;
-        lastValidCityGroundHeight = cityAssetLoaded ? startGroundY : lastValidCityGroundHeight;
+        const startGroundY = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
+        lastValidCityGroundHeight = startGroundY;
         characterGroundY = startGroundY;
         avatar.root.position.y = startGroundY;
         avatar.root.updateMatrixWorld(true);
@@ -2691,8 +2471,8 @@ export default function WorldExperience() {
                 <div className="space-y-5">
                   <div className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-[#263b42] via-[#1c3038] to-[#17242d] p-4 sm:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">San Francisco Hill District · Victorian streets, bridge and hillside blocks</p></div>
-                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">Imported city environment</span>
+                      <div><p className="text-sm font-semibold">City overview</p><p className="mt-1 text-xs text-white/50">Embarcadero Waterfront · a hand-built coastal city district</p></div>
+                      <span className="rounded-full border border-emerald-200/20 bg-emerald-300/10 px-3 py-1 text-[10px] font-medium tracking-wide text-emerald-100">Procedural city environment</span>
                     </div>
                     <div className="mx-auto mt-4 max-w-[360px] overflow-hidden rounded-[26px] border border-white/15 bg-[#a4a18f] shadow-[0_16px_50px_rgba(0,0,0,.25)]">
                       <svg viewBox="0 0 320 320" className="block h-auto w-full" role="img" aria-label="Schematic top-down map of the city with a waterfront, street grid, and central park">
@@ -2710,12 +2490,12 @@ export default function WorldExperience() {
                     <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[10px] text-white/60"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#4c8492]"/>Waterfront</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#817f79]"/>City blocks</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#607e59]"/>Parks and lake</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-sm bg-[#c18b54]"/>Retail</span><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#f2d39b]"/>Spawn area</span></div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">280 × 470</p><p className="mt-1 text-[11px] text-white/45">world units · imported footprint</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · generated district</p></div>
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Walkable bounds</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">260 × 260</p><p className="mt-1 text-[11px] text-white/45">world units · playable road area</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">GLB</p><p className="mt-1 text-[11px] text-white/45">authored street layout</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">55</p><p className="mt-1 text-[11px] text-white/45">source mesh assets</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">44 units</p><p className="mt-1 text-[11px] text-white/45">regular urban block spacing</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">13 × 13</p><p className="mt-1 text-[11px] text-white/45">intersections across the city grid</p></div>
                   </div>
-                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">The imported San Francisco Hill District spans approximately 280 × 470 world units. The authored street-and-ground mesh defines a 280 × 280 playable core. “San Francisco Hill District” by <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer" className="underline underline-offset-2">vinish.dev</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline underline-offset-2">CC BY 4.0</a>.</div>
+                  <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">This original procedural district takes its urban-design cues from San Francisco’s Embarcadero: a continuous waterfront promenade, finger piers, a regular street grid, compact mixed-use blocks and public parks. All map geometry is generated in the browser; no city GLB is used.</div>
                 </div>
               )}
               {settingsTab === "character" && <div className="space-y-4">
