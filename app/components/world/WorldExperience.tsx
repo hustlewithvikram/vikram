@@ -561,8 +561,18 @@ export default function WorldExperience() {
       cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
       cityGroundRaycaster.near = 0;
       cityGroundRaycaster.far = 2000;
-      const hits = cityGroundRaycaster.intersectObjects(cityGroundMeshes, false);
-      const groundY = hits.find((hit) => Number.isFinite(hit.point.y))?.point.y;
+      const sampleOffsets: [number, number][] = [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]];
+      let groundY: number | undefined;
+      for (const [offsetX, offsetZ] of sampleOffsets) {
+        cityGroundOrigin.set(x + offsetX, 1000, z + offsetZ);
+        cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
+        const hit = cityGroundRaycaster.intersectObjects(cityGroundMeshes, false)
+          .find((entry) => Number.isFinite(entry.point.y));
+        if (hit) {
+          groundY = hit.point.y;
+          break;
+        }
+      }
       if (groundY !== undefined) {
         lastValidCityGroundHeight = groundY;
         return groundY;
@@ -626,7 +636,7 @@ export default function WorldExperience() {
             // Terrain triangles in this asset are not consistently wound. Make
             // every authored walkable surface double-sided for reliable probes.
           }
-          if (/Street|Ground|Terrain|Road|Sidewalk|Pavement/i.test(name) && !/Rail|Lamp|Marking|Decal/i.test(name)) {
+          if (/^(Streets?_And_Ground|.*Terrain.*|.*Road.*|.*Sidewalk.*|.*Pavement.*)$/i.test(name)) {
             cityGroundMeshes.push(object);
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach((material) => { material.side = THREE.DoubleSide; });
