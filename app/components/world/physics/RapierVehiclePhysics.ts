@@ -220,7 +220,7 @@ export async function createRapierVehiclePhysics(
           if (!wheel.front) {
             const speedLimit = throttle >= 0 ? MAX_FORWARD_SPEED : MAX_REVERSE_SPEED;
             const driveForce = Math.abs(forwardSpeed) < speedLimit || Math.sign(throttle) !== Math.sign(forwardSpeed)
-              ? throttle * 7_600
+              ? throttle * 2_900
               : 0;
             const brakingForce = Math.abs(throttle) < 0.025
               ? -Math.sign(longitudinalSpeed) * Math.min(Math.abs(longitudinalSpeed) * 1_900, 7_500)
@@ -234,13 +234,7 @@ export async function createRapierVehiclePhysics(
           }
         });
 
-        // Small aerodynamic drag prevents endless coasting without arcade speed snapping.
-        const drag = Math.min(1, dt * (0.12 + speedRatio * 0.035));
-        activeBody.setLinvel({
-          x: velocity.x * (1 - drag),
-          y: velocity.y,
-          z: velocity.z * (1 - drag),
-        }, true);
+        // Linear/angular damping on the rigid body handles natural coasting drag.
       }
 
       accumulator = Math.min(accumulator + dt, FIXED_STEP * 5);
