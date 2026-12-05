@@ -647,8 +647,16 @@ export default function WorldExperience() {
           parkedCarAssemblyBounds.set(carRoot, bounds);
           parkedCarPartSets.set(carRoot, new Set());
         });
+        const isDescendantOfParkedCarRoot = (object: THREE.Object3D) => {
+          let current: THREE.Object3D | null = object;
+          while (current && current !== root) {
+            if (parkedCarRootSet.has(current)) return true;
+            current = current.parent;
+          }
+          return false;
+        };
         root.traverse((object) => {
-          if (!(object instanceof THREE.Mesh) || isInsideParkedCar(object)) return;
+          if (!(object instanceof THREE.Mesh) || isDescendantOfParkedCarRoot(object)) return;
           const partBounds = new THREE.Box3().setFromObject(object);
           if (partBounds.isEmpty()) return;
           const size = partBounds.getSize(new THREE.Vector3());
@@ -657,13 +665,16 @@ export default function WorldExperience() {
           const center = partBounds.getCenter(new THREE.Vector3());
           let owner: THREE.Object3D | null = null;
           let bestDistance = Infinity;
-          parkedCarRoots.forEach((carRoot) => {
+          for (const carRoot of parkedCarRoots) {
             const assemblyBounds = parkedCarAssemblyBounds.get(carRoot)!;
-            if (!assemblyBounds.intersectsBox(partBounds)) return;
+            if (!assemblyBounds.intersectsBox(partBounds)) continue;
             const carCenter = new THREE.Box3().setFromObject(carRoot).getCenter(new THREE.Vector3());
             const distance = center.distanceToSquared(carCenter);
-            if (distance < bestDistance) { owner = carRoot; bestDistance = distance; }
-          });
+            if (distance < bestDistance) {
+              owner = carRoot;
+              bestDistance = distance;
+            }
+          }
           if (owner) {
             parkedCarPartSets.get(owner)!.add(object);
             parkedCarPartOwners.set(object, owner);
