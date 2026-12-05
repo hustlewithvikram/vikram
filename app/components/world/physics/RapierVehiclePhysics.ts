@@ -200,8 +200,9 @@ export async function createRapierVehiclePhysics(
           }
 
           // Front wheels steer independently; rear wheels provide engine torque.
-          const wheelForwardX = forwardX * Math.cos(steerAngle) + rightX * Math.sin(steerAngle) * (wheel.front ? 1 : 0);
-          const wheelForwardZ = forwardZ * Math.cos(steerAngle) + rightZ * Math.sin(steerAngle) * (wheel.front ? 1 : 0);
+          const wheelSteerAngle = wheel.front ? steerAngle : 0;
+          const wheelForwardX = forwardX * Math.cos(wheelSteerAngle) + rightX * Math.sin(wheelSteerAngle);
+          const wheelForwardZ = forwardZ * Math.cos(wheelSteerAngle) + rightZ * Math.sin(wheelSteerAngle);
           const wheelRightX = wheelForwardZ;
           const wheelRightZ = -wheelForwardX;
           const longitudinalSpeed = pointVelocityX * wheelForwardX + pointVelocityZ * wheelForwardZ;
