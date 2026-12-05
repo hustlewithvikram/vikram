@@ -5,7 +5,6 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
-import { createRapierVehiclePhysics, type RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -1434,7 +1433,6 @@ export default function WorldExperience() {
     }
     const vehicleIds = new Map<THREE.Group, string>();
     allCars.forEach((car, index) => vehicleIds.set(car, "vehicle-" + index));
-    let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
     let rapierCharacterPhysics: RapierCharacterPhysics | null = null;
     let characterPhysicsDisposed = false;
     // Initialize after all static building and tree colliders have been generated.
@@ -1445,36 +1443,6 @@ export default function WorldExperience() {
         else rapierCharacterPhysics = physics;
       })
       .catch((error) => console.warn("Rapier character physics unavailable; using fallback collision.", error));
-    // Build the vehicle physics world from the same static city colliders.
-    // Cars remain fixed bodies until the player enters one.
-    void createRapierVehiclePhysics(
-      buildingColliders,
-      staticObstacleBoxes,
-      allCars.map((car) => ({
-        id: vehicleIds.get(car)!,
-        x: car.position.x,
-        z: car.position.z,
-        rotation: car.rotation.y,
-      })),
-    )
-      .then((physics) => {
-        if (characterPhysicsDisposed) {
-          physics.dispose();
-          return;
-        }
-        // Reconcile positions in case the player entered a car while WASM initialized.
-        allCars.forEach((car) => {
-          physics.setTransform(vehicleIds.get(car)!, {
-            x: car.position.x,
-            y: 0.72,
-            z: car.position.z,
-            rotation: car.rotation.y,
-            speed: 0,
-          });
-        });
-        rapierVehiclePhysics = physics;
-      })
-      .catch((error) => console.warn("Rapier vehicle physics unavailable; using arcade fallback.", error));
 
     const clock = new THREE.Clock();
     let frame = 0;
@@ -1880,43 +1848,14 @@ export default function WorldExperience() {
         .addScaledVector(right, sideInput);
       if (move.lengthSq() > 1) move.normalize();
 
-      // Traffic remains visually driven by its lane loop, but its fixed Rapier
-      // bodies are repositioned before each physics step so player-driven cars
-      // still collide with moving traffic instead of passing through it.
-      if (rapierVehiclePhysics) {
-        traffic.forEach((car) => {
-          rapierVehiclePhysics!.setTransform(vehicleIds.get(car)!, {
-            x: car.position.x,
-            y: 0.72,
-            z: car.position.z,
-            rotation: car.rotation.y,
-            speed: vehicleState.get(car)!.speed,
-          });
-        });
-      }
-
       if (activeVehicle) {
         const state = vehicleState.get(activeVehicle)!;
         // The car model faces local +Z and the arcade controller advances along +Z at yaw 0.
         // Keep keyboard and joystick axes in their natural direction: up/W = forward, right/D = right.
         const vehicleThrottle = forwardInput;
         const vehicleSteering = -sideInput;
-        if (rapierVehiclePhysics) {
-          const vehicleId = vehicleIds.get(activeVehicle)!;
-          rapierVehiclePhysics.step(delta, vehicleId, {
-            throttle: vehicleThrottle,
-            steering: vehicleSteering,
-          });
-          parkedCars.forEach((car) => {
-            const transform = rapierVehiclePhysics!.getTransform(vehicleIds.get(car)!);
-            if (!transform) return;
-            car.position.set(transform.x, transform.y - 0.72, transform.z);
-            car.rotation.y = transform.rotation;
-            vehicleState.get(car)!.speed = transform.speed;
-          });
-          state.speed = rapierVehiclePhysics.getTransform(vehicleId)?.speed ?? state.speed;
-        } else {
-          // Fallback remains available if Rapier's vehicle world cannot initialize.
+        // Keep the proven arcade controller active while the Rapier vehicle
+        // simulation is tuned and validated independently.
           state.speed += vehicleThrottle * 22 * delta;
           state.speed *= Math.pow(vehicleThrottle === 0 ? 0.992 : 0.999, delta * 60);
           state.speed = THREE.MathUtils.clamp(state.speed, -8, 25);
@@ -1968,20 +1907,8 @@ export default function WorldExperience() {
             state.speed *= Math.pow(0.18, delta * 12);
           } else if (blockedX || blockedZ) {
             state.speed *= Math.pow(0.72, delta * 8);
-          }
         }
         avatar.root.position.copy(activeVehicle.position);
-      } else {
-        rapierVehiclePhysics?.step(delta, null, { throttle: 0, steering: 0 });
-        if (rapierVehiclePhysics) {
-          parkedCars.forEach((car) => {
-            const transform = rapierVehiclePhysics!.getTransform(vehicleIds.get(car)!);
-            if (!transform) return;
-            car.position.set(transform.x, transform.y - 0.72, transform.z);
-            car.rotation.y = transform.rotation;
-            vehicleState.get(car)!.speed = transform.speed;
-          });
-        }
       }
       if (!activeVehicle) {
         const targetSpeed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
@@ -2133,8 +2060,6 @@ export default function WorldExperience() {
       characterPhysicsDisposed = true;
       rapierCharacterPhysics?.dispose();
       rapierCharacterPhysics = null;
-      rapierVehiclePhysics?.dispose();
-      rapierVehiclePhysics = null;
       cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
