@@ -454,11 +454,15 @@ export default function WorldExperience() {
   const [driving, setDriving] = useState(false);
   const [cityLoading, setCityLoading] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map">("general");
+  const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general");
   const [lookSensitivity, setLookSensitivity] = useState(1);
+  const [characterSelection, setCharacterSelection] = useState<"male" | "robot">("male");
+  const characterSelectionRef = useRef<"male" | "robot">("male");
+  const characterModelRef = useRef<THREE.Object3D | null>(null);
+  const maleCharacterPartsRef = useRef<THREE.Object3D[]>([]);
   const [graphicsQuality, setGraphicsQuality] = useState<"performance" | "balanced" | "high">("high");
   const [shadowsEnabled, setShadowsEnabled] = useState(true);
-  const [walkSpeed,setWalkSpeed]=useState(7.2),[runSpeed,setRunSpeed]=useState(11.5),[cameraDistance,setCameraDistance]=useState(8.5),[cameraFov,setCameraFov]=useState(65),[invertLookY,setInvertLookY]=useState(false),[dayCycleMinutes,setDayCycleMinutes]=useState(4),[ambientEffects,setAmbientEffects]=useState(true);
+  const [walkSpeed,setWalkSpeed]=useState(7.2),[runSpeed,setRunSpeed]=useState(11.5),[cameraDistance,setCameraDistance]=useState(8.5),[cameraFov,setCameraFov]=useState(65),[invertLookY,setInvertLookY]=useState(false),[dayCycleMinutes,setDayCycleMinutes]=useState(15),[ambientEffects,setAmbientEffects]=useState(true);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const cameraRef=useRef<THREE.PerspectiveCamera|null>(null);
@@ -477,7 +481,7 @@ export default function WorldExperience() {
     vehicleAction: false,
     lastForwardTap: 0,
     doubleTapSprint: false,
-    lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:4,ambientEffects:true,
+    lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:15,ambientEffects:true,
     lastMouseX: 0,
     lastMouseY: 0,
   });
@@ -1639,6 +1643,7 @@ export default function WorldExperience() {
     proceduralCityObjects.forEach((object) => { object.visible = false; });
 
     const avatar = createAvatar(scene);
+    maleCharacterPartsRef.current = [...avatar.root.children];
     // Start on the waterfront side of the city, close to the port promenade.
     avatar.root.position.set(0, 0, -220);
     let playerAnimationMixer: THREE.AnimationMixer | null = null;
@@ -1664,7 +1669,8 @@ export default function WorldExperience() {
         model.updateMatrixWorld(true);
         const fittedBounds = new THREE.Box3().setFromObject(model);
         model.position.y -= fittedBounds.min.y;
-        avatar.root.children.forEach((child) => { child.visible = false; });
+        model.visible = characterSelectionRef.current === "robot";
+        characterModelRef.current = model;
         avatar.root.add(model);
         playerAnimationMixer = new THREE.AnimationMixer(model);
         const findClip = (names: string[]) => gltf.animations.find((clip) =>
@@ -2315,7 +2321,7 @@ export default function WorldExperience() {
       const characterSpeed = Math.hypot(characterVelocity.x, characterVelocity.z);
       const sprintingNow = keys.shift || input.sprinting;
       const characterMoving = !activeVehicle && characterSpeed > 0.18;
-      if (playerAnimationMixer) {
+      if (playerAnimationMixer && characterSelectionRef.current === "robot") {
         const desiredAction = characterMoving
           ? (sprintingNow ? playerRunAction ?? playerWalkAction : playerWalkAction ?? playerRunAction)
           : playerIdleAction ?? playerWalkAction ?? playerRunAction;
@@ -2460,6 +2466,12 @@ export default function WorldExperience() {
   }, []);
 
   useEffect(() => {
+    characterSelectionRef.current = characterSelection;
+    maleCharacterPartsRef.current.forEach((part) => { part.visible = characterSelection === "male"; });
+    if (characterModelRef.current) characterModelRef.current.visible = characterSelection === "robot";
+  }, [characterSelection]);
+
+  useEffect(() => {
     Object.assign(inputRef.current,{lookSensitivity,walkSpeed,runSpeed,cameraDistance,cameraFov,invertLookY,dayCycleMinutes,ambientEffects});
     if(cameraRef.current){cameraRef.current.fov=cameraFov;cameraRef.current.updateProjectionMatrix();}
   },[lookSensitivity,walkSpeed,runSpeed,cameraDistance,cameraFov,invertLookY,dayCycleMinutes,ambientEffects]);
@@ -2485,6 +2497,7 @@ export default function WorldExperience() {
     { id: "controls" as const, label: "Controls", detail: "Movement and camera" },
     { id: "graphics" as const, label: "Graphics", detail: "Visual quality" },
     { id: "world" as const, label: "World", detail: "Time and atmosphere" },
+    { id: "character" as const, label: "Character", detail: "Choose your player model" },
     { id: "map" as const, label: "Map", detail: "World size and layout" },
   ];
 
@@ -2650,6 +2663,25 @@ export default function WorldExperience() {
                   <div className="rounded-[24px] bg-white/[0.035] px-4 py-3 text-xs leading-relaxed text-white/50">The imported San Francisco Hill District spans approximately 280 × 470 world units. The authored street-and-ground mesh defines a 280 × 280 playable core. “San Francisco Hill District” by <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer" className="underline underline-offset-2">vinish.dev</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline underline-offset-2">CC BY 4.0</a>.</div>
                 </div>
               )}
+              {settingsTab === "character" && <div className="space-y-4">
+                <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4">
+                  <p className="text-sm font-medium">Player character</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/45">Choose who explores the city. The male character is selected by default.</p>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <button type="button" onClick={() => setCharacterSelection("male")} aria-pressed={characterSelection === "male"} className={`rounded-[20px] border p-3 text-left transition ${characterSelection === "male" ? "border-white/45 bg-white/15" : "border-white/10 bg-black/10 hover:bg-white/[0.08]"}`}>
+                      <span className="mb-3 flex h-20 items-center justify-center rounded-[14px] bg-[#293b45] text-3xl">👨</span>
+                      <span className="block text-sm font-medium text-white">Male explorer</span>
+                      <span className="mt-1 block text-[10px] text-white/45">Human character</span>
+                    </button>
+                    <button type="button" onClick={() => setCharacterSelection("robot")} aria-pressed={characterSelection === "robot"} className={`rounded-[20px] border p-3 text-left transition ${characterSelection === "robot" ? "border-white/45 bg-white/15" : "border-white/10 bg-black/10 hover:bg-white/[0.08]"}`}>
+                      <span className="mb-3 flex h-20 items-center justify-center rounded-[14px] bg-[#293b45] text-3xl">🤖</span>
+                      <span className="block text-sm font-medium text-white">Robot</span>
+                      <span className="mt-1 block text-[10px] text-white/45">Animated robot</span>
+                    </button>
+                  </div>
+                  <p className="mt-3 text-[10px] text-white/35">Character changes apply immediately.</p>
+                </div>
+              </div>}
               {settingsTab === "world" && <div className="space-y-4">
                 <div className="rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">Day and night cycle</p><p className="mt-1 text-xs text-white/45">Duration of one full sunrise-to-night cycle.</p></div><span className="text-xs tabular-nums text-white/70">{dayCycleMinutes} min</span></div><input aria-label="Day and night cycle duration" type="range" min="2" max="20" value={dayCycleMinutes} onChange={e=>setDayCycleMinutes(Number(e.target.value))} className="mt-5 w-full accent-white" /></div>
                 <label className="flex min-w-0 items-center justify-between gap-4 rounded-[24px] border border-white/10 bg-white/[0.045] p-4"><span className="min-w-0"><span className="block text-sm font-medium">Ambient atmosphere</span><span className="mt-1 block text-xs text-white/45">Toggle drifting clouds and floating particles.</span></span><input type="checkbox" checked={ambientEffects} onChange={e=>setAmbientEffects(e.target.checked)} className="h-4 w-4 shrink-0 accent-white" /></label>
