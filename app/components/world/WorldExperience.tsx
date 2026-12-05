@@ -634,10 +634,45 @@ export default function WorldExperience() {
           }
         });
         const parkedCarRootSet = new Set(parkedCarRoots);
+        // Some source GLBs export the roof/body under "Parked_Car" but export
+        // wheels, bumpers and other pieces as siblings. Build a per-car assembly
+        // from nearby compact meshes before moving anything out of the source tree.
+        root.updateMatrixWorld(true);
+        const parkedCarPartSets = new Map<THREE.Object3D, Set<THREE.Object3D>>();
+        const parkedCarPartOwners = new Map<THREE.Object3D, THREE.Object3D>();
+        const parkedCarAssemblyBounds = new Map<THREE.Object3D, THREE.Box3>();
+        parkedCarRoots.forEach((carRoot) => {
+          const bounds = new THREE.Box3().setFromObject(carRoot);
+          bounds.expandByVector(new THREE.Vector3(1.35, 1.15, 1.55));
+          parkedCarAssemblyBounds.set(carRoot, bounds);
+          parkedCarPartSets.set(carRoot, new Set());
+        });
+        root.traverse((object) => {
+          if (!(object instanceof THREE.Mesh) || isInsideParkedCar(object)) return;
+          const partBounds = new THREE.Box3().setFromObject(object);
+          if (partBounds.isEmpty()) return;
+          const size = partBounds.getSize(new THREE.Vector3());
+          // Exclude road/building/landscape meshes; car components are compact.
+          if (size.x > 3.2 || size.y > 2.8 || size.z > 3.8) return;
+          const center = partBounds.getCenter(new THREE.Vector3());
+          let owner: THREE.Object3D | null = null;
+          let bestDistance = Infinity;
+          parkedCarRoots.forEach((carRoot) => {
+            const assemblyBounds = parkedCarAssemblyBounds.get(carRoot)!;
+            if (!assemblyBounds.intersectsBox(partBounds)) return;
+            const carCenter = new THREE.Box3().setFromObject(carRoot).getCenter(new THREE.Vector3());
+            const distance = center.distanceToSquared(carCenter);
+            if (distance < bestDistance) { owner = carRoot; bestDistance = distance; }
+          });
+          if (owner) {
+            parkedCarPartSets.get(owner)!.add(object);
+            parkedCarPartOwners.set(object, owner);
+          }
+        });
         const isInsideParkedCar = (object: THREE.Object3D) => {
           let current: THREE.Object3D | null = object;
           while (current && current !== root) {
-            if (parkedCarRootSet.has(current)) return true;
+            if (parkedCarRootSet.has(current) || parkedCarPartOwners.has(current)) return true;
             current = current.parent;
           }
           return false;
@@ -684,6 +719,10 @@ export default function WorldExperience() {
           vehicle.scale.copy(worldScale);
           scene.add(vehicle);
           vehicle.attach(carRoot);
+          // Reparent detached sibling components into the same vehicle root.
+          // attach() preserves each part's world transform, so wheels/body stay
+          // aligned while the complete car is driven as one object.
+          parkedCarPartSets.get(carRoot)?.forEach((part) => vehicle.attach(part));
           importedDriveableCars.push(vehicle);
         });
         cityAssetRoot = root;
