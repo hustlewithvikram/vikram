@@ -567,7 +567,6 @@ export default function WorldExperience() {
     const cityGroundRaycaster = new THREE.Raycaster();
     const cityGroundOrigin = new THREE.Vector3();
     const cityGroundDown = new THREE.Vector3(0, -1, 0);
-    const cityGroundHitPoint = new THREE.Vector3();
     const getCityGroundHeight = (x: number, z: number) => {
       if (cityGroundMeshes.length === 0) return lastValidCityGroundHeight ?? 0;
 
