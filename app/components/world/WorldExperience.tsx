@@ -464,6 +464,8 @@ export default function WorldExperience() {
     mouseLooking: false,
     sprinting: false,
     vehicleAction: false,
+    lastForwardTap: 0,
+    doubleTapSprint: false,
     lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:4,ambientEffects:true,
     lastMouseX: 0,
     lastMouseY: 0,
