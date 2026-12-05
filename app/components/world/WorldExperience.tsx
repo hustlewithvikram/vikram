@@ -489,6 +489,7 @@ export default function WorldExperience() {
   useEffect(() => {
     mapVisibleRef.current = settingsOpen && settingsTab === "map";
   }, [settingsOpen, settingsTab]);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [characterSelection, setCharacterSelection] = useState<"male" | "robot">("male");
   const characterSelectionRef = useRef<"male" | "robot">("male");
@@ -515,12 +516,72 @@ export default function WorldExperience() {
     vehicleAction: false,
     lastForwardTap: 0,
     doubleTapSprint: false,
-    lookSensitivity: 1, walkSpeed:7.2,runSpeed:11.5,cameraDistance:8.5,cameraFov:65,invertLookY:false,dayCycleMinutes:15,ambientEffects:true,
+    lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects,
     lastMouseX: 0,
     lastMouseY: 0,
   });
 
+  // Restore preferences before creating the world so the first frame already
+  // uses the player's last selected graphics, controls and character settings.
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("vikram-world-settings-v1");
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, unknown>;
+        const numberInRange = (key: string, min: number, max: number, fallback: number) => {
+          const value = saved[key];
+          return typeof value === "number" && Number.isFinite(value)
+            ? Math.min(max, Math.max(min, value))
+            : fallback;
+        };
+        if (saved.characterSelection === "male" || saved.characterSelection === "robot") {
+          setCharacterSelection(saved.characterSelection);
+        }
+        if (saved.graphicsQuality === "performance" || saved.graphicsQuality === "balanced" || saved.graphicsQuality === "high") {
+          setGraphicsQuality(saved.graphicsQuality);
+        }
+        setShadowsEnabled(typeof saved.shadowsEnabled === "boolean" ? saved.shadowsEnabled : true);
+        setLookSensitivity(numberInRange("lookSensitivity", 0.4, 2, 1));
+        setWalkSpeed(numberInRange("walkSpeed", 3, 12, 7.2));
+        setRunSpeed(numberInRange("runSpeed", 6, 18, 11.5));
+        setCameraDistance(numberInRange("cameraDistance", 5, 15, 8.5));
+        setCameraFov(numberInRange("cameraFov", 50, 85, 65));
+        setInvertLookY(typeof saved.invertLookY === "boolean" ? saved.invertLookY : false);
+        setDayCycleMinutes(numberInRange("dayCycleMinutes", 2, 20, 15));
+        setAmbientEffects(typeof saved.ambientEffects === "boolean" ? saved.ambientEffects : true);
+      }
+    } catch (error) {
+      console.warn("Could not restore saved world settings; using defaults.", error);
+    } finally {
+      setSettingsLoaded(true);
+    }
+  }, []);
+
+  // Save every preference change. The versioned key allows future settings
+  // migrations without breaking older browser storage.
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    try {
+      window.localStorage.setItem("vikram-world-settings-v1", JSON.stringify({
+        characterSelection,
+        graphicsQuality,
+        shadowsEnabled,
+        lookSensitivity,
+        walkSpeed,
+        runSpeed,
+        cameraDistance,
+        cameraFov,
+        invertLookY,
+        dayCycleMinutes,
+        ambientEffects,
+      }));
+    } catch (error) {
+      console.warn("Could not save world settings to local storage.", error);
+    }
+  }, [settingsLoaded, characterSelection, graphicsQuality, shadowsEnabled, lookSensitivity, walkSpeed, runSpeed, cameraDistance, cameraFov, invertLookY, dayCycleMinutes, ambientEffects]);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
     const mount = mountRef.current;
     if (!mount) return;
 
@@ -2402,7 +2463,7 @@ export default function WorldExperience() {
       sunLightRef.current = null;cameraRef.current=null;
       if (mount.contains(canvas)) mount.removeChild(canvas);
     };
-  }, []);
+  }, [settingsLoaded]);
 
   useEffect(() => {
     characterSelectionRef.current = characterSelection;
