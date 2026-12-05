@@ -1549,7 +1549,9 @@ export default function WorldExperience() {
             else staticObstacleBuckets.set(key, [collider]);
           }
         }
-        return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z, avatar.root.position.y);
+        const startGroundY = cityAssetLoaded ? getCityGroundHeight(avatar.root.position.x, avatar.root.position.z) : avatar.root.position.y;
+        avatar.root.position.y = startGroundY;
+        return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z, startGroundY);
       })
       .then((physics) => {
         if (!physics) return;
