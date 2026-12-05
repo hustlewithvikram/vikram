@@ -1980,13 +1980,16 @@ export default function WorldExperience() {
           const yaw = activeVehicle.rotation.y;
           const ex = Math.abs(Math.cos(yaw)) * carHalfWidth + Math.abs(Math.sin(yaw)) * carHalfLength;
           const ez = Math.abs(Math.sin(yaw)) * carHalfWidth + Math.abs(Math.cos(yaw)) * carHalfLength;
+          // Capture the grounded height before defining the collision callback;
+          // TypeScript cannot preserve the activeVehicle narrowing inside closures.
+          const vehicleGroundY = activeVehicle.position.y;
           // Resolve each movement axis independently. A blocked corner can then
           // slide along a wall instead of cancelling all motion and trapping the car.
           const vehicleCollidesAt = (x: number, z: number) => {
             if (x - ex < -140 || x + ex > 140 || z - ez < -140 || z + ez > 140) return true;
             const candidate = new THREE.Box3(
-              new THREE.Vector3(x - ex, activeVehicle.position.y + 0.05, z - ez),
-              new THREE.Vector3(x + ex, activeVehicle.position.y + 1.9, z + ez),
+              new THREE.Vector3(x - ex, vehicleGroundY + 0.05, z - ez),
+              new THREE.Vector3(x + ex, vehicleGroundY + 1.9, z + ez),
             );
             const blockX = Math.round(x / 44);
             const blockZ = Math.round(z / 44);
