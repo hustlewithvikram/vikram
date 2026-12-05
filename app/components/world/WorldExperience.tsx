@@ -541,7 +541,7 @@ export default function WorldExperience() {
     const proceduralCityStartIndex = scene.children.length;
     let proceduralCityObjects: THREE.Object3D[] = [];
     let cityAssetRoot: THREE.Group | null = null;
-    let cityGroundMesh: THREE.Mesh | null = null;
+    const cityGroundMeshes: THREE.Mesh[] = [];
     let lastValidCityGroundHeight: number | null = null;
     let cityAssetLoaded = false;
     let worldDisposed = false;
@@ -553,18 +553,15 @@ export default function WorldExperience() {
     const cityGroundOrigin = new THREE.Vector3();
     const cityGroundDown = new THREE.Vector3(0, -1, 0);
     const getCityGroundHeight = (x: number, z: number) => {
-      if (!cityGroundMesh) return 0;
-      // The source ground mesh has reversed-facing sections. Three.js raycasting
-      // ignores back faces unless the material is double-sided, which previously
-      // made terrain sampling silently return zero and left the city floating.
-      cityGroundMesh.updateWorldMatrix(true, false);
-      // Cast from well above the tallest imported slope/structure. The old
-      // 120-unit origin could start below elevated terrain and miss the surface.
+      if (cityGroundMeshes.length === 0) return lastValidCityGroundHeight ?? 0;
+      // Probe every authored walkable surface, not just the central road mesh:
+      // hillside terrain and raised road sections are separate meshes in this GLB.
+      cityGroundMeshes.forEach((mesh) => mesh.updateWorldMatrix(true, false));
       cityGroundOrigin.set(x, 1000, z);
       cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
       cityGroundRaycaster.near = 0;
       cityGroundRaycaster.far = 2000;
-      const hits = cityGroundRaycaster.intersectObject(cityGroundMesh, false);
+      const hits = cityGroundRaycaster.intersectObjects(cityGroundMeshes, false);
       const groundY = hits.find((hit) => Number.isFinite(hit.point.y))?.point.y;
       if (groundY !== undefined) {
         lastValidCityGroundHeight = groundY;
@@ -599,20 +596,42 @@ export default function WorldExperience() {
         // with the existing spawn at the center of the authored street network.
         root.position.set(0, -6.5, 0);
         root.updateMatrixWorld(true);
-        const parkedCarMeshes: THREE.Mesh[] = [];
+        const parkedCarRoots: THREE.Object3D[] = [];
+        root.traverse((object) => {
+          if (/Parked_Car/i.test(object.name) && object !== root) {
+            let hasMatchingAncestor = false;
+            let parent = object.parent;
+            while (parent && parent !== root) {
+              if (/Parked_Car/i.test(parent.name)) { hasMatchingAncestor = true; break; }
+              parent = parent.parent;
+            }
+            if (!hasMatchingAncestor) parkedCarRoots.push(object);
+          }
+        });
+        const parkedCarRootSet = new Set(parkedCarRoots);
+        const isInsideParkedCar = (object: THREE.Object3D) => {
+          let current: THREE.Object3D | null = object;
+          while (current && current !== root) {
+            if (parkedCarRootSet.has(current)) return true;
+            current = current.parent;
+          }
+          return false;
+        };
         root.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
           const name = object.name;
           const isBuilding = /Victorian_House|Corner_Building|Pier_Building|Hilltop_Fluted_Tower/.test(name);
-          const isParkedCar = /Parked_Car/.test(name);
+          const isParkedCar = isInsideParkedCar(object);
           if (name === "Streets_And_Ground") {
-            cityGroundMesh = object;
-            // Terrain triangles in this asset are not consistently wound. Keep
-            // the road/ground visible and make downward ground probes hit either side.
+            // Terrain triangles in this asset are not consistently wound. Make
+            // every authored walkable surface double-sided for reliable probes.
+          }
+          if (/Street|Ground|Terrain|Road|Sidewalk|Pavement/i.test(name) && !/Rail|Lamp|Marking|Decal/i.test(name)) {
+            cityGroundMeshes.push(object);
             const materials = Array.isArray(object.material) ? object.material : [object.material];
             materials.forEach((material) => { material.side = THREE.DoubleSide; });
-          object.geometry.computeBoundingBox();
-          object.geometry.computeBoundingSphere();
+            object.geometry.computeBoundingBox();
+            object.geometry.computeBoundingSphere();
             object.material = materials.length === 1 ? materials[0] : materials;
             object.updateWorldMatrix(true, false);
           }
@@ -630,17 +649,17 @@ export default function WorldExperience() {
         });
         // Wrap each parked-car mesh only after traversal, preserving its authored
         // world transform and leaving the rest of the imported scene untouched.
-        parkedCarMeshes.forEach((mesh) => {
-          const worldPosition = mesh.getWorldPosition(new THREE.Vector3());
-          const worldQuaternion = mesh.getWorldQuaternion(new THREE.Quaternion());
-          const worldScale = mesh.getWorldScale(new THREE.Vector3());
+        parkedCarRoots.forEach((carRoot) => {
+          const worldPosition = carRoot.getWorldPosition(new THREE.Vector3());
+          const worldQuaternion = carRoot.getWorldQuaternion(new THREE.Quaternion());
+          const worldScale = carRoot.getWorldScale(new THREE.Vector3());
           const vehicle = new THREE.Group();
-          vehicle.name = `Driveable_${mesh.name}_${importedDriveableCars.length + 1}`;
+          vehicle.name = `Driveable_${carRoot.name}_${importedDriveableCars.length + 1}`;
           vehicle.position.copy(worldPosition);
           vehicle.quaternion.copy(worldQuaternion);
           vehicle.scale.copy(worldScale);
           scene.add(vehicle);
-          vehicle.attach(mesh);
+          vehicle.attach(carRoot);
           importedDriveableCars.push(vehicle);
         });
         scene.add(root);
@@ -2084,7 +2103,10 @@ export default function WorldExperience() {
           // Resolve each movement axis independently. A blocked corner can then
           // slide along a wall instead of cancelling all motion and trapping the car.
           const vehicleCollidesAt = (x: number, z: number) => {
-            if (x - ex < -140 || x + ex > 140 || z - ez < -140 || z + ez > 140) return true;
+            // The imported environment extends beyond the central 280-unit road
+            // core; keep cars inside the authored playable footprint, not the old
+            // procedural city's narrower bounds.
+            if (x - ex < -230 || x + ex > 230 || z - ez < -230 || z + ez > 230) return true;
             const candidate = new THREE.Box3(
               new THREE.Vector3(x - ex, vehicleGroundY + 0.05, z - ez),
               new THREE.Vector3(x + ex, vehicleGroundY + 1.9, z + ez),
@@ -2104,8 +2126,12 @@ export default function WorldExperience() {
                     // Imported vehicles can spawn slightly intersecting a coarse
                     // building proxy. Do not let that initial overlap freeze them.
                     if (!collider.intersectsBox(current)) return true;
-                    const before = current.clone().intersect(collider).getSize(new THREE.Vector3()).length();
-                    const after = candidate.clone().intersect(collider).getSize(new THREE.Vector3()).length();
+                    const overlapSize = (a: THREE.Box3, b: THREE.Box3) => {
+                      const size = a.clone().intersect(b).getSize(new THREE.Vector3());
+                      return Math.max(0, size.x) * Math.max(0, size.y) * Math.max(0, size.z);
+                    };
+                    const before = overlapSize(current, collider);
+                    const after = overlapSize(candidate, collider);
                     if (after >= before) return true;
                   }
                 }
