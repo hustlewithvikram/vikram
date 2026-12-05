@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
 import type { RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
@@ -1434,10 +1435,16 @@ export default function WorldExperience() {
     const parkedVehicleIds = new Map<THREE.Group, string>();
     parkedCars.forEach((car, index) => parkedVehicleIds.set(car, "parked-" + index));
     let rapierVehiclePhysics: RapierVehiclePhysics | null = null;
-    // Use the deterministic Three.js vehicle controller for now. The Rapier
-    // adapter was overriding the visible car transforms and could leave vehicles
-    // immobile on some devices; the arcade controller below handles movement and
-    // obstacle checks directly and consistently across desktop and touch input.
+    let rapierCharacterPhysics: RapierCharacterPhysics | null = null;
+    let characterPhysicsDisposed = false;
+    // Initialize after all static building and tree colliders have been generated.
+    // Keep the existing resolver as a fallback if Rapier WASM initialization fails.
+    void createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z)
+      .then((physics) => {
+        if (characterPhysicsDisposed) physics.dispose();
+        else rapierCharacterPhysics = physics;
+      })
+      .catch((error) => console.warn("Rapier character physics unavailable; using fallback collision.", error));
 
     const clock = new THREE.Clock();
     let frame = 0;
@@ -1449,6 +1456,8 @@ export default function WorldExperience() {
     const move = new THREE.Vector3();
     const nextPosition = new THREE.Vector3();
     const playerBounds = new THREE.Box3();
+    const characterVelocity = new THREE.Vector3();
+    const desiredCharacterVelocity = new THREE.Vector3();
 
     const resize = () => {
       const width = mount.clientWidth;
@@ -1723,6 +1732,22 @@ export default function WorldExperience() {
       const forwardInput = THREE.MathUtils.clamp(keyForward - input.joystickY, -1, 1);
       const sideInput = THREE.MathUtils.clamp(keySide + input.joystickX, -1, 1);
       const moving = Math.abs(forwardInput) > 0.04 || Math.abs(sideInput) > 0.04;
+      const collidesWithVehicleAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
+        playerBounds.min.set(x - 0.42, 0.05, z - 0.42);
+        playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
+        let blocked = false;
+        carBounds.forEach((bounds, car) => {
+          if (car === ignoredVehicle || !bounds.intersectsBox(playerBounds)) return;
+          const dx = x - car.position.x;
+          const dz = z - car.position.z;
+          const cosine = Math.cos(car.rotation.y);
+          const sine = Math.sin(car.rotation.y);
+          const localX = dx * cosine - dz * sine;
+          const localZ = dx * sine + dz * cosine;
+          if (Math.abs(localX) < carHalfWidth + 0.46 && Math.abs(localZ) < carHalfLength + 0.46) blocked = true;
+        });
+        return blocked;
+      };
       const collidesAt = (x: number, z: number, ignoredVehicle: THREE.Group | null = null) => {
         playerBounds.min.set(x - 0.42, 0.05, z - 0.42);
         playerBounds.max.set(x + 0.42, 2.15, z + 0.42);
@@ -1913,21 +1938,38 @@ export default function WorldExperience() {
           });
         }
       }
-      if (!activeVehicle && moving) {
-        const speed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
-        nextPosition.copy(avatar.root.position).addScaledVector(move, speed * delta);
+      if (!activeVehicle) {
+        const targetSpeed = keys.shift || input.sprinting ? input.runSpeed : input.walkSpeed;
+        desiredCharacterVelocity.copy(move).multiplyScalar(moving ? targetSpeed : 0);
+        // Smooth acceleration and braking make starts and stops feel less mechanical.
+        const response = moving ? 13 : 19;
+        characterVelocity.x = THREE.MathUtils.damp(characterVelocity.x, desiredCharacterVelocity.x, response, delta);
+        characterVelocity.z = THREE.MathUtils.damp(characterVelocity.z, desiredCharacterVelocity.z, response, delta);
+        nextPosition.copy(avatar.root.position).addScaledVector(characterVelocity, delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -285, 285);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -280, 285);
-        // Keep the proven axis-separated resolver for on-foot movement.
-        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
-        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
-        // Third-person controls: W/S move along the camera's forward axis,
-        // while A/D strafe without rotating the character or changing the camera basis.
-        // Only align the character to the camera heading when moving forward.
+        if (rapierCharacterPhysics) {
+          const resolved = rapierCharacterPhysics.move(
+            avatar.root.position.x, avatar.root.position.z,
+            nextPosition.x - avatar.root.position.x, nextPosition.z - avatar.root.position.z,
+          );
+          if (!collidesWithVehicleAt(resolved.x, resolved.y)) {
+            avatar.root.position.x = resolved.x;
+            avatar.root.position.z = resolved.y;
+          } else {
+            characterVelocity.set(0, 0, 0);
+          }
+        } else {
+          // Stable fallback while the Rapier WASM controller initializes.
+          if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
+          if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
+        }
         if (forwardInput > 0.04) {
           avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, input.cameraYaw, 14, delta);
         }
         walkPhase += delta * (keys.shift || input.sprinting ? 15 : 10);
+      } else {
+        characterVelocity.set(0, 0, 0);
       }
       // Animate wheel rotation from actual vehicle speed; front wheels also steer.
       allCars.forEach((car) => {
@@ -1940,19 +1982,21 @@ export default function WorldExperience() {
       });
       if (!activeVehicle) lastOnFootPosition.copy(avatar.root.position);
 
-      const stride = moving ? Math.sin(walkPhase) : 0;
-      const oppositeStride = moving ? Math.sin(walkPhase + Math.PI) : 0;
-      avatar.legPivots[0].rotation.x = moving ? stride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
-      avatar.legPivots[1].rotation.x = moving ? oppositeStride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
-      avatar.kneePivots[0].rotation.x = moving ? Math.max(0, -stride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[0].rotation.x, 0, 8, delta);
-      avatar.kneePivots[1].rotation.x = moving ? Math.max(0, -oppositeStride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[1].rotation.x, 0, 8, delta);
-      avatar.armPivots[0].rotation.x = moving ? oppositeStride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
-      avatar.armPivots[1].rotation.x = moving ? stride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
-      avatar.forearmPivots[0].rotation.x = moving ? -0.18 - Math.max(0, stride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[0].rotation.x, 0, 8, delta);
-      avatar.forearmPivots[1].rotation.x = moving ? -0.18 - Math.max(0, oppositeStride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[1].rotation.x, 0, 8, delta);
-      avatar.torso.rotation.x = moving ? (input.sprinting ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
-      avatar.head.rotation.z = moving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
-      avatar.root.position.y = moving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
+      const characterSpeed = Math.hypot(characterVelocity.x, characterVelocity.z);
+      const characterMoving = !activeVehicle && characterSpeed > 0.18;
+      const stride = characterMoving ? Math.sin(walkPhase) : 0;
+      const oppositeStride = characterMoving ? Math.sin(walkPhase + Math.PI) : 0;
+      avatar.legPivots[0].rotation.x = characterMoving ? stride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[0].rotation.x, 0, 8, delta);
+      avatar.legPivots[1].rotation.x = characterMoving ? oppositeStride * 0.58 : THREE.MathUtils.damp(avatar.legPivots[1].rotation.x, 0, 8, delta);
+      avatar.kneePivots[0].rotation.x = characterMoving ? Math.max(0, -stride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[0].rotation.x, 0, 8, delta);
+      avatar.kneePivots[1].rotation.x = characterMoving ? Math.max(0, -oppositeStride) * (input.sprinting ? 0.82 : 0.5) : THREE.MathUtils.damp(avatar.kneePivots[1].rotation.x, 0, 8, delta);
+      avatar.armPivots[0].rotation.x = characterMoving ? oppositeStride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[0].rotation.x, 0, 8, delta);
+      avatar.armPivots[1].rotation.x = characterMoving ? stride * (input.sprinting ? 0.52 : 0.38) : THREE.MathUtils.damp(avatar.armPivots[1].rotation.x, 0, 8, delta);
+      avatar.forearmPivots[0].rotation.x = characterMoving ? -0.18 - Math.max(0, stride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[0].rotation.x, 0, 8, delta);
+      avatar.forearmPivots[1].rotation.x = characterMoving ? -0.18 - Math.max(0, oppositeStride) * 0.24 : THREE.MathUtils.damp(avatar.forearmPivots[1].rotation.x, 0, 8, delta);
+      avatar.torso.rotation.x = characterMoving ? (input.sprinting ? -0.12 : -0.035) : THREE.MathUtils.damp(avatar.torso.rotation.x, 0, 5, delta);
+      avatar.head.rotation.z = characterMoving ? Math.sin(walkPhase * 0.5) * 0.025 : THREE.MathUtils.damp(avatar.head.rotation.z, 0, 5, delta);
+      avatar.root.position.y = characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (input.sprinting ? 0.055 : 0.035) : 0;
 
       const followTarget = activeVehicle ?? avatar.root;
       // Keep the camera behind the direction of travel. Reverse driving places
@@ -2032,6 +2076,9 @@ export default function WorldExperience() {
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      characterPhysicsDisposed = true;
+      rapierCharacterPhysics?.dispose();
+      rapierCharacterPhysics = null;
       rapierVehiclePhysics?.dispose();
       rapierVehiclePhysics = null;
       cancelAnimationFrame(frame);
