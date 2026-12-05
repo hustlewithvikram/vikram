@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 export type RapierCharacterPhysics = {
   move: (x: number, z: number, deltaX: number, deltaZ: number) => THREE.Vector2;
+  setGroundHeight: (y: number) => void;
   dispose: () => void;
 };
 
@@ -16,6 +17,7 @@ export async function createRapierCharacterPhysics(
   treeColliders: THREE.Box3[],
   startX: number,
   startZ: number,
+  startY = 0,
 ): Promise<RapierCharacterPhysics> {
   await initializeRapier();
 
@@ -42,7 +44,7 @@ export async function createRapierCharacterPhysics(
   const capsuleCenterY = capsuleHalfHeight + capsuleRadius;
   const characterCollider = world.createCollider(
     RAPIER.ColliderDesc.capsule(capsuleHalfHeight, capsuleRadius)
-      .setTranslation(startX, capsuleCenterY, startZ),
+      .setTranslation(startX, startY + capsuleCenterY, startZ),
   );
 
   const controller = world.createCharacterController(0.025);
@@ -55,6 +57,10 @@ export async function createRapierCharacterPhysics(
   const desired = { x: 0, y: 0, z: 0 };
 
   return {
+    setGroundHeight(y) {
+      const current = characterCollider.translation();
+      characterCollider.setTranslation({ x: current.x, y: y + capsuleCenterY, z: current.z });
+    },
     move(x, z, deltaX, deltaZ) {
       const current = characterCollider.translation();
       characterCollider.setTranslation({ x, y: current.y, z });
