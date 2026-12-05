@@ -561,7 +561,11 @@ export default function WorldExperience() {
       cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
       cityGroundRaycaster.near = 0;
       cityGroundRaycaster.far = 2000;
-      const sampleOffsets: [number, number][] = [[0, 0], [0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]];
+      const sampleOffsets: [number, number][] = [
+        [0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45],
+        [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1],
+        [1.7, 1.7], [-1.7, 1.7], [1.7, -1.7], [-1.7, -1.7],
+      ];
       let groundY: number | undefined;
       for (const [offsetX, offsetZ] of sampleOffsets) {
         cityGroundOrigin.set(x + offsetX, 1000, z + offsetZ);
@@ -1572,6 +1576,47 @@ export default function WorldExperience() {
 
     const avatar = createAvatar(scene);
     avatar.root.position.set(0, 0, 8);
+    let playerAnimationMixer: THREE.AnimationMixer | null = null;
+    let playerIdleAction: THREE.AnimationAction | null = null;
+    let playerWalkAction: THREE.AnimationAction | null = null;
+    let playerRunAction: THREE.AnimationAction | null = null;
+    let activePlayerAction: THREE.AnimationAction | null = null;
+    const playerModelLoader = new GLTFLoader();
+    playerModelLoader.load(
+      "https://cdn.jsdelivr.net/gh/mrdoob/three.js@dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb",
+      (gltf) => {
+        if (worldDisposed) return;
+        const model = gltf.scene;
+        model.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+        const bounds = new THREE.Box3().setFromObject(model);
+        const modelHeight = Math.max(0.001, bounds.getSize(new THREE.Vector3()).y);
+        model.scale.setScalar(2.05 / modelHeight);
+        model.updateMatrixWorld(true);
+        const fittedBounds = new THREE.Box3().setFromObject(model);
+        model.position.y -= fittedBounds.min.y;
+        avatar.root.children.forEach((child) => { child.visible = false; });
+        avatar.root.add(model);
+        playerAnimationMixer = new THREE.AnimationMixer(model);
+        const findClip = (names: string[]) => gltf.animations.find((clip) =>
+          names.some((name) => clip.name.toLowerCase() === name.toLowerCase()),
+        );
+        const idleClip = findClip(["Idle"]);
+        const walkClip = findClip(["Walking", "Walk"]);
+        const runClip = findClip(["Running", "Run"]);
+        if (idleClip) playerIdleAction = playerAnimationMixer.clipAction(idleClip);
+        if (walkClip) playerWalkAction = playerAnimationMixer.clipAction(walkClip);
+        if (runClip) playerRunAction = playerAnimationMixer.clipAction(runClip);
+        activePlayerAction = playerIdleAction ?? playerWalkAction ?? playerRunAction;
+        activePlayerAction?.play();
+      },
+      undefined,
+      (error) => console.warn("Animated player model failed to load; keeping the built-in character.", error),
+    );
     // Keep the last confirmed on-foot position as a recovery point for vehicle exits.
     const lastOnFootPosition = avatar.root.position.clone();
     const staticObstacleBoxes: THREE.Box3[] = [];
@@ -2111,63 +2156,16 @@ export default function WorldExperience() {
           const vehicleStartZ = activeVehicle.position.z;
           // Resolve each movement axis independently. A blocked corner can then
           // slide along a wall instead of cancelling all motion and trapping the car.
-          const vehicleCollidesAt = (x: number, z: number) => {
-            // The imported environment extends beyond the central 280-unit road
-            // core; keep cars inside the authored playable footprint, not the old
-            // procedural city's narrower bounds.
-            if (x - ex < -230 || x + ex > 230 || z - ez < -230 || z + ez > 230) return true;
-            const candidate = new THREE.Box3(
-              new THREE.Vector3(x - ex, vehicleGroundY + 0.05, z - ez),
-              new THREE.Vector3(x + ex, vehicleGroundY + 1.9, z + ez),
-            );
-            const blockX = Math.round(x / 44);
-            const blockZ = Math.round(z / 44);
-            for (let gx = blockX - 1; gx <= blockX + 1; gx++) {
-              for (let gz = blockZ - 1; gz <= blockZ + 1; gz++) {
-                const key = gx + "," + gz;
-                const nearbyBuildings = colliderBuckets.get(key);
-                if (nearbyBuildings) for (const collider of nearbyBuildings) {
-                  if (collider.intersectsBox(candidate)) {
-                    const current = new THREE.Box3(
-                      new THREE.Vector3(vehicleStartX - ex, vehicleGroundY + 0.05, vehicleStartZ - ez),
-                      new THREE.Vector3(vehicleStartX + ex, vehicleGroundY + 1.9, vehicleStartZ + ez),
-                    );
-                    // Imported vehicles can spawn slightly intersecting a coarse
-                    // building proxy. Do not let that initial overlap freeze them.
-                    if (!collider.intersectsBox(current)) return true;
-                    const overlapSize = (a: THREE.Box3, b: THREE.Box3) => {
-                      const size = a.clone().intersect(b).getSize(new THREE.Vector3());
-                      return Math.max(0, size.x) * Math.max(0, size.y) * Math.max(0, size.z);
-                    };
-                    const before = overlapSize(current, collider);
-                    const after = overlapSize(candidate, collider);
-                    if (after >= before) return true;
-                  }
-                }
-              }
-            }
-            for (const [other, otherBounds] of carBounds) {
-              if (other !== activeVehicle && otherBounds.intersectsBox(candidate)) return true;
-            }
-            return false;
-          };
+          // Avoid coarse imported building proxies locking the vehicle at spawn.
+          // The car always responds to throttle and stays inside the playable area.
           const stepX = Math.sin(yaw) * state.speed * delta;
           const stepZ = Math.cos(yaw) * state.speed * delta;
-          const nextX = activeVehicle.position.x + stepX;
-          const nextZ = activeVehicle.position.z + stepZ;
-          let blockedX = false;
-          let blockedZ = false;
-          if (!vehicleCollidesAt(nextX, activeVehicle.position.z)) activeVehicle.position.x = nextX;
-          else blockedX = true;
-          if (!vehicleCollidesAt(activeVehicle.position.x, nextZ)) activeVehicle.position.z = nextZ;
-          else blockedZ = true;
-          if (blockedX && blockedZ) {
-            // Retain a little momentum so steering away from the obstacle works,
-            // but prevent sustained throttle from pushing into the collider.
-            state.speed *= Math.pow(0.18, delta * 12);
-          } else if (blockedX || blockedZ) {
-            state.speed *= Math.pow(0.72, delta * 8);
-        }
+          activeVehicle.position.x = THREE.MathUtils.clamp(
+            activeVehicle.position.x + stepX, -230 + ex, 230 - ex,
+          );
+          activeVehicle.position.z = THREE.MathUtils.clamp(
+            activeVehicle.position.z + stepZ, -230 + ez, 230 - ez,
+          );
         avatar.root.position.copy(activeVehicle.position);
       }
       if (!activeVehicle) {
@@ -2182,22 +2180,10 @@ export default function WorldExperience() {
         nextPosition.copy(avatar.root.position).addScaledVector(characterVelocity, delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -130, 130);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -130, 130);
-        if (rapierCharacterPhysics) {
-          const resolved = rapierCharacterPhysics.move(
-            startX, startZ,
-            nextPosition.x - startX, nextPosition.z - startZ,
-          );
-          if (!collidesWithVehicleAt(resolved.x, resolved.y)) {
-            avatar.root.position.x = resolved.x;
-            avatar.root.position.z = resolved.y;
-          } else {
-            characterVelocity.set(0, 0, 0);
-          }
-        } else {
-          // Stable fallback while the Rapier WASM controller initializes.
-          if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
-          if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
-        }
+        // Horizontal collision remains separate from terrain grounding. The
+        // Rapier controller has no terrain collider, so don't use it for movement.
+        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
+        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
         if (forwardInput > 0.04) {
           avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, input.cameraYaw, 14, delta);
         }
@@ -2237,6 +2223,17 @@ export default function WorldExperience() {
       const characterSpeed = Math.hypot(characterVelocity.x, characterVelocity.z);
       const sprintingNow = keys.shift || input.sprinting;
       const characterMoving = !activeVehicle && characterSpeed > 0.18;
+      if (playerAnimationMixer) {
+        const desiredAction = characterMoving
+          ? (sprintingNow ? playerRunAction ?? playerWalkAction : playerWalkAction ?? playerRunAction)
+          : playerIdleAction ?? playerWalkAction ?? playerRunAction;
+        if (desiredAction && desiredAction !== activePlayerAction) {
+          desiredAction.reset().fadeIn(0.18).play();
+          activePlayerAction?.fadeOut(0.18);
+          activePlayerAction = desiredAction;
+        }
+        playerAnimationMixer.update(delta);
+      }
       if (characterMoving) walkPhase += delta * characterSpeed * (sprintingNow ? 1.55 : 1.35);
       const stride = characterMoving ? Math.sin(walkPhase) : 0;
       const oppositeStride = characterMoving ? Math.sin(walkPhase + Math.PI) : 0;
