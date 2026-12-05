@@ -567,37 +567,63 @@ export default function WorldExperience() {
     const cityGroundRaycaster = new THREE.Raycaster();
     const cityGroundOrigin = new THREE.Vector3();
     const cityGroundDown = new THREE.Vector3(0, -1, 0);
+    const cityGroundHitPoint = new THREE.Vector3();
     const getCityGroundHeight = (x: number, z: number) => {
       if (cityGroundMeshes.length === 0) return lastValidCityGroundHeight ?? 0;
-      // Probe every authored walkable surface, not just the central road mesh:
-      // hillside terrain and raised road sections are separate meshes in this GLB.
+
+      // Terrain is split across nested GLB meshes. Refresh their complete world
+      // transforms before probing so slopes are sampled in the same coordinates
+      // as the player.
       cityGroundMeshes.forEach((mesh) => mesh.updateWorldMatrix(true, false));
-      cityGroundOrigin.set(x, 1000, z);
-      cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
       cityGroundRaycaster.near = 0;
       cityGroundRaycaster.far = 2000;
-      const sampleOffsets: [number, number][] = [
-        [0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45],
-        [1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1],
-        [1.7, 1.7], [-1.7, 1.7], [1.7, -1.7], [-1.7, -1.7],
-      ];
-      let groundY: number | undefined;
-      for (const [offsetX, offsetZ] of sampleOffsets) {
-        cityGroundOrigin.set(x + offsetX, 1000, z + offsetZ);
+
+      const probe = (probeX: number, probeZ: number) => {
+        cityGroundOrigin.set(probeX, 1000, probeZ);
         cityGroundRaycaster.set(cityGroundOrigin, cityGroundDown);
-        const hit = cityGroundRaycaster.intersectObjects(cityGroundMeshes, false)
-          .find((entry) => Number.isFinite(entry.point.y));
-        if (hit) {
-          groundY = hit.point.y;
-          break;
-        }
+        const hits = cityGroundRaycaster.intersectObjects(cityGroundMeshes, true);
+        const hit = hits.find((entry) =>
+          Number.isFinite(entry.point.y) &&
+          entry.point.y < 1000 &&
+          entry.point.y > -1000
+        );
+        return hit?.point.y;
+      };
+
+      // The ground directly under the player's feet is authoritative. The old
+      // implementation accepted the first successful offset probe, which could
+      // be downhill and pull the character beneath an uphill terrain surface.
+      const centerHeight = probe(x, z);
+      if (centerHeight !== undefined) {
+        lastValidCityGroundHeight = centerHeight;
+        return centerHeight;
       }
-      if (groundY !== undefined) {
-        lastValidCityGroundHeight = groundY;
-        return groundY;
+
+      // Only use a nearby fallback for triangle seams/holes. Choose the closest
+      // successful sample rather than whichever offset happened to be listed first.
+      const fallbackOffsets: [number, number][] = [
+        [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35],
+        [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8],
+        [1.25, 0], [-1.25, 0], [0, 1.25], [0, -1.25],
+        [1.25, 1.25], [-1.25, 1.25], [1.25, -1.25], [-1.25, -1.25],
+      ];
+      let nearestHeight: number | undefined;
+      let nearestDistance = Infinity;
+      for (const [offsetX, offsetZ] of fallbackOffsets) {
+        const distance = offsetX * offsetX + offsetZ * offsetZ;
+        if (distance >= nearestDistance) continue;
+        const height = probe(x + offsetX, z + offsetZ);
+        if (height === undefined) continue;
+        nearestHeight = height;
+        nearestDistance = distance;
       }
-      // Never snap the player to world Y=0 just because a terrain probe lands
-      // on a mesh seam or a small hole. Hold the last confirmed surface height.
+
+      if (nearestHeight !== undefined) {
+        lastValidCityGroundHeight = nearestHeight;
+        return nearestHeight;
+      }
+
+      // A tiny seam must not reset the character to world zero.
       return lastValidCityGroundHeight ?? 0;
     };
     let resolveCityAssetReady!: () => void;
