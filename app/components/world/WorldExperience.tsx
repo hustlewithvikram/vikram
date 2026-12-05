@@ -490,6 +490,7 @@ export default function WorldExperience() {
     mapVisibleRef.current = settingsOpen && settingsTab === "map";
   }, [settingsOpen, settingsTab]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const savedPlayerPositionRef = useRef<{ x: number; z: number; heading: number } | null>(null);
   const [lookSensitivity, setLookSensitivity] = useState(1);
   const [characterSelection, setCharacterSelection] = useState<"male" | "robot">("male");
   const characterSelectionRef = useRef<"male" | "robot">("male");
@@ -528,6 +529,10 @@ export default function WorldExperience() {
       const raw = window.localStorage.getItem("vikram-world-settings-v1");
       if (raw) {
         const saved = JSON.parse(raw) as Record<string, unknown>;
+        const savedPosition = saved.playerPosition as { x?: unknown; z?: unknown; heading?: unknown } | undefined;
+        if (savedPosition && typeof savedPosition.x === "number" && Number.isFinite(savedPosition.x) && typeof savedPosition.z === "number" && Number.isFinite(savedPosition.z) && typeof savedPosition.heading === "number" && Number.isFinite(savedPosition.heading)) {
+          savedPlayerPositionRef.current = { x: THREE.MathUtils.clamp(savedPosition.x, -130, 130), z: THREE.MathUtils.clamp(savedPosition.z, -130, 130), heading: savedPosition.heading };
+        }
         const numberInRange = (key: string, min: number, max: number, fallback: number) => {
           const value = saved[key];
           return typeof value === "number" && Number.isFinite(value)
@@ -574,6 +579,7 @@ export default function WorldExperience() {
         invertLookY,
         dayCycleMinutes,
         ambientEffects,
+        playerPosition: savedPlayerPositionRef.current,
       }));
     } catch (error) {
       console.warn("Could not save world settings to local storage.", error);
@@ -1554,6 +1560,17 @@ export default function WorldExperience() {
     const vehicleState = new Map<THREE.Group, { speed: number }>();
     allCars.forEach((car) => vehicleState.set(car, { speed: 0 }));
     let activeVehicle: THREE.Group | null = null;
+    const persistPlayerPosition = () => {
+      try {
+        const actor = activeVehicle ?? avatar.root;
+        const current = JSON.parse(window.localStorage.getItem("vikram-world-settings-v1") || "{}") as Record<string, unknown>;
+        const position = { x: THREE.MathUtils.clamp(actor.position.x, -130, 130), z: THREE.MathUtils.clamp(actor.position.z, -130, 130), heading: activeVehicle ? activeVehicle.rotation.y : inputRef.current.cameraYaw };
+        savedPlayerPositionRef.current = position;
+        window.localStorage.setItem("vikram-world-settings-v1", JSON.stringify({ ...current, playerPosition: position }));
+      } catch (error) {
+        console.warn("Could not save player position to local storage.", error);
+      }
+    };
     const carHalfWidth = 1.18, carHalfLength = 2.35;
 
     // A wide waterfront opens up the edge of the city.
@@ -1646,7 +1663,9 @@ export default function WorldExperience() {
     const avatar = createAvatar(scene);
     maleCharacterPartsRef.current = [...avatar.root.children];
     // Start on the waterfront side of the city, close to the port promenade.
-    avatar.root.position.set(0, 0, -220);
+    const savedPlayerPosition = savedPlayerPositionRef.current;
+    avatar.root.position.set(savedPlayerPosition?.x ?? 0, 0, savedPlayerPosition?.z ?? -220);
+    if (savedPlayerPosition) inputRef.current.cameraYaw = savedPlayerPosition.heading;
     let playerAnimationMixer: THREE.AnimationMixer | null = null;
     let playerIdleAction: THREE.AnimationAction | null = null;
     let playerWalkAction: THREE.AnimationAction | null = null;
@@ -1734,6 +1753,7 @@ export default function WorldExperience() {
     let frame = 0;
     let walkPhase = 0;
     let mapTelemetryAccumulator = 0;
+    let positionSaveAccumulator = 0;
     const desiredCamera = new THREE.Vector3();
     const lookTarget = new THREE.Vector3();
     const direction = new THREE.Vector3();
@@ -2332,6 +2352,12 @@ export default function WorldExperience() {
       // only a small additive step-bob instead of resetting the root to Y=0.
       avatar.root.position.y = characterGroundY + (characterMoving ? Math.abs(Math.sin(walkPhase * 2)) * (sprintingNow ? 0.055 : 0.035) : 0);
 
+      positionSaveAccumulator += delta;
+      if (positionSaveAccumulator >= 0.75) {
+        positionSaveAccumulator = 0;
+        persistPlayerPosition();
+      }
+
       // Publish the live world-space player pose to the settings map at a modest
       // cadence; the marker follows the same actor transform used by the 3D scene.
       mapTelemetryAccumulator += delta;
@@ -2423,9 +2449,12 @@ export default function WorldExperience() {
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", persistPlayerPosition);
     animate();
 
     return () => {
+      persistPlayerPosition();
+      window.removeEventListener("pagehide", persistPlayerPosition);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       worldDisposed = true;
       characterPhysicsDisposed = true;
