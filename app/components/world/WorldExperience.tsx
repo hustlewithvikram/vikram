@@ -482,7 +482,7 @@ export default function WorldExperience() {
   const [sprinting, setSprinting] = useState(false);
   const [driving, setDriving] = useState(false);
   const [cityLoading, setCityLoading] = useState(true);
-  const [mapTelemetry, setMapTelemetry] = useState({ x: 0, z: -220, heading: 0, driving: false });
+  const [mapTelemetry, setMapTelemetry] = useState({ x: 0, y: 0, z: -220, heading: 0, driving: false });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"general" | "controls" | "graphics" | "world" | "map" | "character">("general"); 
   const mapVisibleRef = useRef(false);
@@ -2231,8 +2231,9 @@ export default function WorldExperience() {
           const mapActor = activeVehicle ?? avatar.root;
           setMapTelemetry({
             x: mapActor.position.x,
+            y: mapActor.position.y,
             z: mapActor.position.z,
-            heading: mapActor.rotation.y,
+            heading: activeVehicle ? activeVehicle.rotation.y : input.cameraYaw,
             driving: Boolean(activeVehicle),
           });
         }
@@ -2668,16 +2669,16 @@ export default function WorldExperience() {
                           const angle = i * Math.PI / 4;
                           return <circle key={`park-bench-${i}`} cx={cityMapX(22 + Math.cos(angle) * 15)} cy={cityMapY(-22 + Math.sin(angle) * 15)} r=".85" fill="#d0b18a" stroke="#4b4940" strokeWidth=".35" />;
                         })}
-                                                {/* Street furniture, marked junctions and shop-front blocks. */}
-                        {CITY_MAP_ROADS.map((center, i) => <g key={`junction-${center}`}>
-                          {CITY_MAP_ROADS.map((cross, j) => <rect key={j} x={cityMapX(center) - 7.5 * 400 / 620} y={cityMapY(cross) - 7.5 * 400 / 620} width={15 * 400 / 620} height={15 * 400 / 620} fill="#454c4d" />)}
-                          <path d={`M${cityMapX(center + 7.5)} 0V400 M${cityMapX(center - 7.5)} 0V400`} stroke="#8b8b80" strokeWidth=".35" />
-                        </g>)}
-                        {Array.from({ length: 26 }, (_, i) => <g key={`trees-${i}`}>
-                          <circle cx={cityMapX(-290 + i * (580 / 25))} cy={cityMapY(-242)} r="1.7" fill="#315c3b" stroke="#89a36e" strokeWidth=".35" />
+                        {/* Streetlights are plotted at the same 11-by-11 positions as the 3D instanced lights. */}
+                        {Array.from({ length: 11 }, (_, row) => Array.from({ length: 11 }, (_, column) => {
+                          const x = (row - 5) * 44 + (column % 2 === 0 ? -11.2 : 11.2);
+                          const z = -220 + column * 44;
+                          return <circle key={`streetlight-${row}-${column}`} cx={cityMapX(x)} cy={cityMapY(z)} r=".65" fill="#f3d18a" stroke="#4e4840" strokeWidth=".25" />;
+                        }))}                        {Array.from({ length: 65 }, (_, i) => <g key={`trees-${i}`}>
+                          <circle cx={cityMapX(-290 + i * 9)} cy={cityMapY(-242)} r="1.7" fill="#315c3b" stroke="#89a36e" strokeWidth=".35" />
                         </g>)}
 
-                        {/* Live player marker: its position and rotation are read from the active character/car every 120 ms. */}
+                        {/* Live player marker: its position and rotation are read from the active character/car every 180 ms. */}
                         <g transform={`translate(${cityMapX(mapTelemetry.x)} ${cityMapY(mapTelemetry.z)})`}>
                           <circle r="7" fill="#56b4ed" opacity=".2" filter="url(#city-player-glow)" />
                           <circle r="4.1" fill="#f7fbff" stroke="#177dc2" strokeWidth="1.5" />
@@ -2698,13 +2699,17 @@ export default function WorldExperience() {
                       <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#56b4ed]" />Your position</span>
                     </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
-                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Position X</p>
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">X</p>
                       <p className="mt-1 text-sm font-semibold tabular-nums">{mapTelemetry.x.toFixed(1)}</p>
                     </div>
                     <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
-                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Position Z</p>
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Y · Elev.</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums">{mapTelemetry.y.toFixed(1)}</p>
+                    </div>
+                    <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
+                      <p className="text-[9px] uppercase tracking-[.13em] text-white/40">Z</p>
                       <p className="mt-1 text-sm font-semibold tabular-nums">{mapTelemetry.z.toFixed(1)}</p>
                     </div>
                     <div className="rounded-[18px] border border-white/[0.07] bg-white/[0.045] p-3">
