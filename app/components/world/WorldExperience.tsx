@@ -1791,7 +1791,7 @@ export default function WorldExperience() {
         characterGroundY = startGroundY;
         avatar.root.position.y = startGroundY;
         avatar.root.updateMatrixWorld(true);
-        return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, avatar.root.position.x, avatar.root.position.z, startGroundY);
+        return createRapierCharacterPhysics(buildingColliders, staticObstacleBoxes, cityGroundMeshes, avatar.root.position.x, avatar.root.position.z, startGroundY);
       })
       .then((physics) => {
         if (!physics) return;
@@ -2303,10 +2303,29 @@ export default function WorldExperience() {
         nextPosition.copy(avatar.root.position).addScaledVector(characterVelocity, delta);
         nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -130, 130);
         nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -130, 130);
-        // Horizontal collision remains separate from terrain grounding. The
-        // Rapier controller has no terrain collider, so don't use it for movement.
-        if (!collidesAt(nextPosition.x, avatar.root.position.z)) avatar.root.position.x = nextPosition.x;
-        if (!collidesAt(avatar.root.position.x, nextPosition.z)) avatar.root.position.z = nextPosition.z;
+        // Keep the existing broad-phase checks for cars and static props, then
+        // let Rapier resolve the actual capsule-vs-terrain movement. The previous
+        // implementation only raycast the visual terrain after moving freely;
+        // it had no terrain collider, so the player could tunnel into hills.
+        let allowedX = startX;
+        let allowedZ = startZ;
+        if (!collidesAt(nextPosition.x, startZ)) allowedX = nextPosition.x;
+        if (!collidesAt(allowedX, nextPosition.z)) allowedZ = nextPosition.z;
+
+        if (rapierCharacterPhysics) {
+          const groundedPosition = rapierCharacterPhysics.move(
+            startX,
+            startZ,
+            allowedX - startX,
+            allowedZ - startZ,
+            0.18,
+          );
+          avatar.root.position.copy(groundedPosition);
+          characterGroundY = groundedPosition.y;
+        } else {
+          avatar.root.position.x = allowedX;
+          avatar.root.position.z = allowedZ;
+        }
         if (forwardInput > 0.04) {
           avatar.root.rotation.y = THREE.MathUtils.damp(avatar.root.rotation.y, input.cameraYaw, 14, delta);
         }
@@ -2324,11 +2343,13 @@ export default function WorldExperience() {
           activeVehicle.position.y = getCityGroundHeight(activeVehicle.position.x, activeVehicle.position.z);
           characterGroundY = activeVehicle.position.y;
           avatar.root.position.y = characterGroundY;
-        } else {
+          // Keep the inactive player capsule aligned while the character is driving.
+          rapierCharacterPhysics?.setGroundHeight(characterGroundY);
+        } else if (!rapierCharacterPhysics) {
+          // Raycast grounding is only a fallback when Rapier WASM is unavailable.
           characterGroundY = getCityGroundHeight(avatar.root.position.x, avatar.root.position.z);
           avatar.root.position.y = characterGroundY;
         }
-        rapierCharacterPhysics?.setGroundHeight(characterGroundY);
       } else {
         characterGroundY = avatar.root.position.y;
       }
