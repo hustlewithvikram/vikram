@@ -942,6 +942,7 @@ export default function WorldExperience() {
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(22, 0.025, -22);
     scene.add(grass);
+    cityGroundMeshes.push(grass);
     const pathMat = new THREE.MeshStandardMaterial({ color: 0xc5b69d, roughness: 1 });
     for (const [x, z, w, d] of [[22, -22, 3, 40], [22, -22, 40, 3], [12, -12, 1.8, 1.8], [32, -32, 1.8, 1.8]] as number[][]) {
       const path = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pathMat);
@@ -997,6 +998,7 @@ export default function WorldExperience() {
     // A second neighbourhood park with an irregular lake and a walking loop.
     const lakePark = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x59734f, roughness: 1 }));
     lakePark.rotation.x = -Math.PI / 2; lakePark.position.set(-88, 0.03, 88); scene.add(lakePark);
+    cityGroundMeshes.push(lakePark);
     const lake = new THREE.Mesh(new THREE.CircleGeometry(10.5, 48), new THREE.MeshPhysicalMaterial({ color: 0x477f91, roughness: 0.16, metalness: 0.18, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
     lake.scale.set(1.28, 0.82, 1); lake.rotation.x = -Math.PI / 2; lake.position.set(-91, 0.08, 86); scene.add(lake);
     const lakeRim = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.42, 8, 64), pathMat);
@@ -1429,7 +1431,8 @@ export default function WorldExperience() {
     const pierCenters = [-252, -168, -84, 0, 84, 168, 252];
     pierCenters.forEach((x, index) => {
       const length = index % 3 === 0 ? 76 : 62;
-      addBox(scene, x, 0.18, -292, 17, 0.48, length, pierDeckMaterial, false);
+      const pierDeck = addBox(scene, x, 0.18, -292, 17, 0.48, length, pierDeckMaterial, false);
+      cityGroundMeshes.push(pierDeck);
       addBox(scene, x - 8.35, 0.35, -292, 0.28, 0.7, length, pierEdgeMaterial, false);
       addBox(scene, x + 8.35, 0.35, -292, 0.28, 0.7, length, pierEdgeMaterial, false);
       for (let post = 0; post < 8; post++) {
@@ -2477,7 +2480,7 @@ export default function WorldExperience() {
                     <div className="mx-auto mt-4 max-w-[360px] overflow-hidden rounded-[26px] border border-white/15 bg-[#a4a18f] shadow-[0_16px_50px_rgba(0,0,0,.25)]">
                       <svg viewBox="0 0 320 320" className="block h-auto w-full" role="img" aria-label="Schematic top-down map of the city with a waterfront, street grid, and central park">
                         <defs><pattern id="city-blocks" width="28.36" height="28.36" patternUnits="userSpaceOnUse"><rect width="28.36" height="28.36" fill="#b6aa96"/><rect x="3" y="3" width="18" height="18" rx="3" fill="#817f79" opacity=".85"/></pattern></defs>
-                        <rect width="320" height="320" fill="#b6aa96"/><rect width="320" height="28" fill="#4c8492"/><path d="M0 29H320" stroke="#d7c5a5" strokeWidth="5"/>
+                        <rect width="320" height="320" fill="#b6aa96"/><rect width="320" height="28" fill="#4c8492"/><path d="M0 29H320" stroke="#d7c5a5" strokeWidth="5"/><g fill="#9a9a8d" stroke="#e1d5bf" strokeWidth="1.2"><rect x="18" y="12" width="12" height="25" rx="1"/><rect x="62" y="12" width="12" height="25" rx="1"/><rect x="106" y="12" width="12" height="25" rx="1"/><rect x="150" y="12" width="12" height="25" rx="1"/><rect x="194" y="12" width="12" height="25" rx="1"/><rect x="238" y="12" width="12" height="25" rx="1"/><rect x="282" y="12" width="12" height="25" rx="1"/></g>
                         <rect y="34" width="320" height="286" fill="url(#city-blocks)"/>
                         <path d="M28 30V320 M50 30V320 M72 30V320 M94 30V320 M116 30V320 M138 30V320 M160 30V320 M182 30V320 M204 30V320 M226 30V320 M248 30V320 M270 30V320 M292 30V320 M0 39H320 M0 61H320 M0 83H320 M0 105H320 M0 127H320 M0 149H320 M0 171H320 M0 193H320 M0 215H320 M0 237H320 M0 259H320 M0 281H320 M0 303H320" stroke="#444b4d" strokeWidth="7"/>
                         <rect x="150" y="139" width="42" height="42" rx="10" fill="#607e59" stroke="#d5dfc4" strokeWidth="2"/><path d="M171 142V178M153 160H189" stroke="#d9c9a8" strokeWidth="3" strokeLinecap="round"/><circle cx="180" cy="149" r="5" fill="#54808a" stroke="#d8e5df" strokeWidth="1.5"/><circle cx="160" cy="170" r="5" fill="#78946b"/><circle cx="160" cy="296" r="5" fill="#f2d39b" stroke="#26343a" strokeWidth="2"/>
@@ -2491,7 +2494,7 @@ export default function WorldExperience() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">World footprint</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · generated district</p></div>
-                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Walkable bounds</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">260 × 260</p><p className="mt-1 text-[11px] text-white/45">world units · playable road area</p></div>
+                    <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Walkable bounds</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">620 × 620</p><p className="mt-1 text-[11px] text-white/45">world units · playable district area</p></div>
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street spacing</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">44 units</p><p className="mt-1 text-[11px] text-white/45">regular urban block spacing</p></div>
                     <div className="rounded-[26px] border border-white/[0.07] bg-white/[0.035] p-4"><p className="text-[10px] uppercase tracking-[.16em] text-white/40">Street grid</p><p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">13 × 13</p><p className="mt-1 text-[11px] text-white/45">intersections across the city grid</p></div>
                   </div>
