@@ -2650,15 +2650,13 @@ export default function WorldExperience() {
                           </g>;
                         })}
                         {([[-98, -204], [98, -116], [-98, 16], [98, 104], [-98, 192], [98, 236]] as [number, number][]).map(([x, z], i) => <g key={`bus-stop-${i}`}>
-                          <rect x={cityMapX(x) - 2.25} y={cityMapY(z) - 1.6} width="4.5" height="3.2" rx=".65" fill="#8eb6ba" stroke="#344e51" strokeWidth=".65" opacity=".95" />
-                          <path d={`M${cityMapX(x) - 1.8} ${cityMapY(z) - 1.2}h3.6`} stroke="#e5eee6" strokeWidth=".45" />
-                          <circle cx={cityMapX(x)} cy={cityMapY(z) + 2.5} r="1" fill="#e2c78d" />
+                          <rect x={cityMapX(x) - 1.13} y={cityMapY(z) - .5} width={3.5 * 400 / 620} height={1.55 * 400 / 620} rx=".45" fill="#8eb6ba" stroke="#344e51" strokeWidth=".55" opacity=".95" />
+                          <path d={`M${cityMapX(x) - .8} ${cityMapY(z) - .25}h1.6`} stroke="#e5eee6" strokeWidth=".4" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z) + 1.6} r=".75" fill="#e2c78d" />
                         </g>)}
                         {([[-11, -132], [11, -44], [-11, 44], [11, 132], [-55, 0], [55, 88]] as [number, number][]).map(([x, z], i) => <g key={`traffic-light-${i}`}>
-                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r="1.65" fill="#202a2c" stroke="#e0d6bd" strokeWidth=".45" />
-                          <circle cx={cityMapX(x)} cy={cityMapY(z) - .65} r=".42" fill="#ed6a58" />
-                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r=".42" fill="#e7c15f" />
-                          <circle cx={cityMapX(x)} cy={cityMapY(z) + .65} r=".42" fill="#71bd83" />
+                          <rect x={cityMapX(x) - 1.15} y={cityMapY(z) - 1.15} width="2.3" height="2.3" rx=".55" fill="#202a2c" stroke="#e0d6bd" strokeWidth=".45" />
+                          <circle cx={cityMapX(x)} cy={cityMapY(z)} r=".58" fill="#ed6a58" stroke="#71bd83" strokeWidth=".45" />
                         </g>)}
                         {([[-19, -86], [19, -174], [-63, 86], [63, 174], [-151, -42], [151, 42], [-239, 130], [239, -130]] as [number, number][]).map(([x, z], i) => <g key={`hydrant-${i}`}>
                           <circle cx={cityMapX(x)} cy={cityMapY(z)} r="1.05" fill="#c95742" stroke="#f0c5a7" strokeWidth=".35" />
