@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createRapierCharacterPhysics, type RapierCharacterPhysics } from "./physics/RapierCharacterPhysics";
-import type { RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
+import { createRapierVehiclePhysics, type RapierVehiclePhysics } from "./physics/RapierVehiclePhysics";
 
 type StickState = { visible: boolean; x: number; y: number; dx: number; dy: number };
 
@@ -1445,6 +1445,36 @@ export default function WorldExperience() {
         else rapierCharacterPhysics = physics;
       })
       .catch((error) => console.warn("Rapier character physics unavailable; using fallback collision.", error));
+    // Build the vehicle physics world from the same static city colliders.
+    // Cars remain fixed bodies until the player enters one.
+    void createRapierVehiclePhysics(
+      buildingColliders,
+      staticObstacleBoxes,
+      parkedCars.map((car) => ({
+        id: parkedVehicleIds.get(car)!,
+        x: car.position.x,
+        z: car.position.z,
+        rotation: car.rotation.y,
+      })),
+    )
+      .then((physics) => {
+        if (characterPhysicsDisposed) {
+          physics.dispose();
+          return;
+        }
+        // Reconcile positions in case the player entered a car while WASM initialized.
+        parkedCars.forEach((car) => {
+          physics.setTransform(parkedVehicleIds.get(car)!, {
+            x: car.position.x,
+            y: 0.72,
+            z: car.position.z,
+            rotation: car.rotation.y,
+            speed: 0,
+          });
+        });
+        rapierVehiclePhysics = physics;
+      })
+      .catch((error) => console.warn("Rapier vehicle physics unavailable; using arcade fallback.", error));
 
     const clock = new THREE.Clock();
     let frame = 0;
