@@ -30,11 +30,11 @@ function JourneyCard({ item, active, onOpen, onSelect }) {
       whileTap={{ scale: 0.99 }}
       tabIndex={active ? 0 : -1}
       aria-hidden={!active}
-      className="group relative flex h-full min-h-0 w-full min-w-0 flex-col items-start overflow-hidden rounded-[1.6rem] border border-zinc-200/80 bg-white p-5 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition-colors hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:p-7"
+      className={`group relative flex h-full min-h-0 w-full min-w-0 flex-col items-start overflow-hidden rounded-[1.6rem] border bg-white p-5 text-left transition-[border-color,box-shadow,background-color] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:bg-zinc-900 sm:p-7 ${active ? "border-orange-300/80 shadow-[0_22px_65px_-30px_rgba(234,88,12,0.28),0_12px_35px_rgba(15,23,42,0.08)] dark:border-orange-400/35" : "border-zinc-200/80 shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:border-zinc-800"}`}
     >
       <div className="flex w-full items-start justify-between gap-3">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-100 text-2xl text-orange-800 dark:bg-orange-400/10 dark:text-orange-300 sm:h-14 sm:w-14 sm:text-[1.7rem]">{item.icon}</span>
-        <span className="rounded-full bg-zinc-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">{item.date}</span>
+        <span className="rounded-full border border-zinc-200/80 bg-zinc-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-400">{item.date}</span>
       </div>
       <div className="mt-auto w-full pt-7">
         <div className="mb-2 flex items-center gap-2">
@@ -45,7 +45,7 @@ function JourneyCard({ item, active, onOpen, onSelect }) {
         </div>
         <h3 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-2xl">{item.title}</h3>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{item.description}</p>
-        <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Tap to explore milestone</p>
+        <div className="mt-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400"><span className="h-px w-5 bg-orange-500/70" /> Explore milestone</div>
       </div>
     </motion.button>
   );
@@ -56,25 +56,39 @@ export default function Timeline() {
   const [activeIndex, setActiveIndex] = useState(0);
   const pointerStart = useRef(null);
   const suppressClick = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
   const goTo = useCallback((index) => setActiveIndex((index + timelineData.length) % timelineData.length), []);
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
   const handlePointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (event.target.closest("a")) return;
-    pointerStart.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    pointerStart.current = { x: event.clientX, y: event.clientY, time: event.timeStamp, id: event.pointerId };
     suppressClick.current = false;
+    setIsDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const handlePointerUp = (event) => {
-    if (!pointerStart.current || pointerStart.current.id !== event.pointerId) return;
-    const dx = event.clientX - pointerStart.current.x;
-    const dy = event.clientY - pointerStart.current.y;
+    const start = pointerStart.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const distance = Math.abs(dx);
+    const elapsed = Math.max(1, event.timeStamp - start.time);
+    const velocity = distance / elapsed;
+    const threshold = Math.min(72, Math.max(34, event.currentTarget.clientWidth * 0.085));
+    const horizontalGesture = distance > Math.abs(dy) * 1.2;
+    const intentionalSwipe = horizontalGesture && (distance >= threshold || (distance >= 18 && velocity >= 0.48));
     pointerStart.current = null;
-    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    setIsDragging(false);
+    if (intentionalSwipe) {
       suppressClick.current = true;
       if (dx < 0) goNext(); else goPrevious();
     }
+  };
+  const handlePointerCancel = () => {
+    pointerStart.current = null;
+    setIsDragging(false);
   };
 
   useEffect(() => {
@@ -102,15 +116,15 @@ export default function Timeline() {
       </div>
 
       <div
-        className="relative mx-auto h-[330px] w-full max-w-[1050px] touch-pan-y select-none sm:h-[350px]"
+        className={`relative mx-auto h-[350px] w-full max-w-[1050px] touch-pan-y select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"} sm:h-[380px]`}
         role="region"
         aria-roledescription="carousel"
         aria-label="Journey milestones"
         tabIndex={0}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
-        onPointerCancel={() => { pointerStart.current = null; }}
-        onLostPointerCapture={() => { pointerStart.current = null; }}
+        onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handlePointerCancel}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") { event.preventDefault(); goNext(); }
           if (event.key === "ArrowLeft") { event.preventDefault(); goPrevious(); }
@@ -127,10 +141,10 @@ export default function Timeline() {
             <motion.div
               key={item.id}
               initial={false}
-              animate={{ x: `${distance * 88}%`, opacity: active ? 1 : 0.58 }}
-              transition={{ type: "spring", stiffness: 190, damping: 25, mass: 0.85 }}
-              style={{ marginLeft: "max(-43%, -450px)", zIndex: active ? 2 : 1, pointerEvents: "auto" }}
-              className="absolute left-1/2 top-2 h-[285px] w-[86%] max-w-[900px] sm:h-[305px] sm:w-[82%]"
+              animate={{ x: `${distance * 91}%`, opacity: active ? 1 : 0.52, scale: active ? 1 : 0.985 }}
+              transition={{ type: "spring", stiffness: 230, damping: 29, mass: 0.78 }}
+              style={{ marginLeft: "max(-43%, -450px)", zIndex: active ? 3 : 1, pointerEvents: "auto" }}
+              className="absolute left-1/2 top-2 h-[305px] w-[86%] max-w-[900px] sm:h-[330px] sm:w-[82%]"
             >
               <JourneyCard
                 item={item}
@@ -143,7 +157,7 @@ export default function Timeline() {
         })}
       </div>
 
-      <div className="mx-auto mt-3 flex max-w-[900px] flex-wrap items-center justify-between gap-4">
+      <div className="mx-auto mt-4 flex max-w-[900px] flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">{String(activeIndex + 1).padStart(2, "0")} <span className="text-zinc-300 dark:text-zinc-700">/</span> {String(timelineData.length).padStart(2, "0")}</span>
           <div className="flex items-center gap-1.5" aria-label="Choose a milestone">
@@ -151,10 +165,10 @@ export default function Timeline() {
               <button key={item.id} type="button" onClick={() => goTo(index)} aria-label={`Show ${item.title}`} aria-current={activeIndex === index ? "true" : undefined} className={`h-1.5 rounded-full transition-all duration-300 ${activeIndex === index ? "w-7 bg-orange-600 dark:bg-orange-400" : "w-1.5 bg-zinc-300 hover:bg-zinc-500 dark:bg-zinc-700"}`} />
             ))}
           </div>
-          <span className="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:inline">Swipe to explore milestones</span>
+          <span className="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:inline">{isDragging ? "Release to navigate" : "Swipe or use arrows to explore"}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={goPrevious} aria-label="Previous milestone" className="grid h-10 w-10 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">←</button>
+          <button type="button" onClick={goPrevious} aria-label="Previous milestone" className="grid h-11 w-11 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-orange-400 hover:text-orange-700 active:scale-95 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">←</button>
           <button type="button" onClick={goNext} aria-label="Next milestone" className="grid h-10 w-10 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">→</button>
         </div>
       </div>
