@@ -14,7 +14,7 @@ const Hero = () => {
   };
 
   return (
-    <section id="home" className="relative isolate overflow-hidden px-4 pb-12 pt-0 sm:px-6 sm:pb-16 sm:pt-0 lg:px-8 lg:pb-24">
+    <section id="home" className="relative isolate m-0 overflow-hidden px-4 pb-12 pt-0 sm:px-6 sm:pb-16 sm:pt-0 lg:px-8 lg:pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_at_75%_20%,rgba(234,88,12,0.10),transparent_55%)]" />
       <div className="mx-auto grid min-h-0 w-full max-w-7xl items-start gap-8 sm:gap-10 lg:min-h-[min(760px,calc(100svh-7rem))] lg:items-center lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: "easeOut" }} className="order-2 min-w-0 lg:order-2">
@@ -34,7 +34,7 @@ const Hero = () => {
               <Mail size={17} /> Let’s talk <ArrowUpRight size={16} />
             </button>
             <button onClick={downloadResume} className="inline-flex min-h-12 items-center gap-2 rounded-full border border-zinc-300 bg-white px-5 text-sm font-semibold text-zinc-800 transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-orange-400 dark:hover:text-orange-300">
-              <Download size={16} /> Resume
+              <Download size={16} /> Download CV
             </button>
           </div>
           <div className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-zinc-200 pt-6 text-xs font-medium uppercase tracking-[0.16em] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
@@ -47,7 +47,7 @@ const Hero = () => {
           <div className="relative mx-auto aspect-[4/5] w-full overflow-visible">
             <Image src="/images/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="object-contain object-bottom drop-shadow-[0_12px_28px_rgba(0,0,0,0.18)]" />
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-[-12%] bottom-[-2%] h-[34%] rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.32)_0%,rgba(0,0,0,0.12)_42%,transparent_74%)] blur-[28px]" />
-            <div className="absolute bottom-0 inset-x-0 p-5 pt-16 text-white drop-shadow-[0_1px_7px_rgba(0,0,0,0.48)] sm:p-7 sm:pt-20">
+            <div className="absolute bottom-0 inset-x-0 px-1 pb-5 pt-16 text-white drop-shadow-[0_1px_7px_rgba(0,0,0,0.48)] sm:px-1 sm:pb-7 sm:pt-20">
               <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.24em] text-white/75">FROM INDIA</p>
               <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
