@@ -37,7 +37,7 @@ export default function SkillGrid() {
               <motion.button
                 key={title}
                 type="button"
-                layout={`tool-card-${title}`}
+                layout
                 layoutId={`tool-card-${title}`}
                 onClick={() => setSelected({ icon: Icon, title, detail, tone, skills })}
                 onTap={() => setSelected({ icon: Icon, title, detail, tone, skills })}
