@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { Braces, Database, Smartphone, Wrench, ArrowUpRight, X } from "lucide-react";
 
@@ -18,8 +18,10 @@ const tones = {
   green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300",
 };
 
+type SkillGroup = (typeof groups)[number];
+
 export default function SkillGrid() {
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState<SkillGroup | null>(null);
   return (
     <LayoutGroup id="toolkit-cards">
       <section id="skills" aria-labelledby="skills-heading" className="relative overflow-hidden border-y border-zinc-200/80 bg-zinc-50/80 px-4 py-14 transition-colors duration-500 dark:border-zinc-800 dark:bg-zinc-900/35 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
