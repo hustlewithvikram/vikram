@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import {
   MdLanguage, MdCode, MdLayers, MdBolt, MdDashboard,
   MdPhoneAndroid, MdDevices, MdArrowOutward, MdClose,
@@ -52,6 +52,7 @@ function JourneyCard({ item, active, onOpen, onSelect }) {
 }
 
 export default function Timeline() {
+  const prefersReducedMotion = useReducedMotion();
   const [selected, setSelected] = useState(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const pointerStart = useRef(null);
@@ -60,6 +61,7 @@ export default function Timeline() {
   const goTo = useCallback((index) => setActiveIndex((index + timelineData.length) % timelineData.length), []);
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+  const activeItem = timelineData[activeIndex];
   const handlePointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (event.target.closest("a")) return;
@@ -83,6 +85,7 @@ export default function Timeline() {
     setIsDragging(false);
     if (intentionalSwipe) {
       suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 350);
       if (dx < 0) goNext(); else goPrevious();
     }
   };
@@ -142,7 +145,7 @@ export default function Timeline() {
               key={item.id}
               initial={false}
               animate={{ x: `${distance * 91}%`, opacity: active ? 1 : 0.52, scale: active ? 1 : 0.985 }}
-              transition={{ type: "spring", stiffness: 230, damping: 29, mass: 0.78 }}
+              transition={prefersReducedMotion ? { duration: 0.01 } : { type: "spring", stiffness: 230, damping: 29, mass: 0.78 }}
               style={{ marginLeft: "max(-43%, -450px)", zIndex: active ? 3 : 1, pointerEvents: "auto" }}
               className="absolute left-1/2 top-2 h-[305px] w-[86%] max-w-[900px] sm:h-[330px] sm:w-[82%]"
             >
@@ -150,7 +153,7 @@ export default function Timeline() {
                 item={item}
                 active={active}
                 onSelect={() => goTo(index)}
-                onOpen={() => { if (!suppressClick.current) setSelected(item); }}
+                onOpen={() => { if (suppressClick.current) return; setSelected(item); }}
               />
             </motion.div>
           );
@@ -170,6 +173,31 @@ export default function Timeline() {
         <div className="flex items-center gap-2">
           <button type="button" onClick={goPrevious} aria-label="Previous milestone" className="grid h-11 w-11 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition duration-200 hover:-translate-y-0.5 hover:border-orange-400 hover:text-orange-700 active:scale-95 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">←</button>
           <button type="button" onClick={goNext} aria-label="Next milestone" className="grid h-10 w-10 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">→</button>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-5 max-w-[900px] px-1">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
+            <span className="text-orange-700 dark:text-orange-400">Current chapter</span>
+            <span className="mx-2 text-zinc-300 dark:text-zinc-700">/</span>
+            <span className="text-zinc-800 dark:text-zinc-200">{activeItem.title}</span>
+          </p>
+          <span className="shrink-0 text-[10px] font-semibold tabular-nums text-zinc-400">{Math.round(((activeIndex + 1) / timelineData.length) * 100)}%</span>
+        </div>
+        <div
+          className="h-1 overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800"
+          role="progressbar"
+          aria-label="Journey progress"
+          aria-valuemin={1}
+          aria-valuemax={timelineData.length}
+          aria-valuenow={activeIndex + 1}
+        >
+          <motion.div
+            className="h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400"
+            animate={{ width: `${((activeIndex + 1) / timelineData.length) * 100}%` }}
+            transition={prefersReducedMotion ? { duration: 0.01 } : { type: "spring", stiffness: 120, damping: 24 }}
+          />
         </div>
       </div>
 
