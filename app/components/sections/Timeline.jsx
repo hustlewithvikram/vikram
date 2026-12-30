@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import {
   MdLanguage, MdCode, MdLayers, MdBolt, MdDashboard,
@@ -17,38 +17,65 @@ const timelineData = [
   { id: "07", date: "Jul 2025", title: "Cross-platform Apps", description: "Moved into building polished mobile experiences and exploring cross-platform development.", details: "The focus shifted toward complete mobile products, thoughtful interaction design, platform integration, release workflows and maintaining apps beyond the first build.", icon: <MdDevices />, tag: "Next chapter", skills: ["React Native", "Jetpack Compose", "Gradle", "GitHub Actions"] },
 ];
 
-function JourneyCard({ item, index, onOpen }) {
+function JourneyCard({ item, active, onOpen, onSelect }) {
   return (
     <motion.button
       type="button"
-      layoutId={`journey-card-${item.id}`}
-      onClick={onOpen}
-      initial={{ opacity: 0, y: 28, x: -8 }}
-      whileInView={{ opacity: 1, y: 0, x: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ layout: { type: "spring", stiffness: 280, damping: 30 }, opacity: { duration: 0.35 }, y: { duration: 0.5, delay: Math.min(index * 0.035, 0.18), ease: [0.22, 1, 0.36, 1] } }}
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.995 }}
-      className="group relative flex w-full min-w-0 items-center gap-4 overflow-hidden rounded-[1.5rem] border border-zinc-200/80 bg-white p-4 text-left shadow-[0_4px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-orange-300 hover:shadow-xl hover:shadow-orange-950/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:gap-5 sm:p-5 lg:p-6"
+      layoutId={active ? `journey-card-${item.id}` : undefined}
+      onClick={active ? onOpen : onSelect}
+      initial={false}
+      animate={{ opacity: active ? 1 : 0.58 }}
+      transition={{ type: "spring", stiffness: 210, damping: 26 }}
+      whileHover={active ? { y: -2 } : undefined}
+      whileTap={{ scale: 0.99 }}
+      tabIndex={active ? 0 : -1}
+      aria-hidden={!active}
+      className="group relative flex h-full min-h-0 w-full min-w-0 flex-col items-start overflow-hidden rounded-[1.6rem] border border-zinc-200/80 bg-white p-5 text-left shadow-[0_12px_35px_rgba(15,23,42,0.08)] transition-colors hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:p-7"
     >
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-orange-100 text-2xl text-orange-800 dark:bg-orange-400/10 dark:text-orange-300 sm:h-14 sm:w-14 sm:text-[1.7rem]">{item.icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex w-full items-start justify-between gap-3">
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-100 text-2xl text-orange-800 dark:bg-orange-400/10 dark:text-orange-300 sm:h-14 sm:w-14 sm:text-[1.7rem]">{item.icon}</span>
+        <span className="rounded-full bg-zinc-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">{item.date}</span>
+      </div>
+      <div className="mt-auto w-full pt-7">
+        <div className="mb-2 flex items-center gap-2">
           <span className="text-[10px] font-bold tracking-[0.18em] text-orange-700 dark:text-orange-400">{item.id}</span>
           <span className="h-1 w-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
           <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">{item.tag}</span>
-          <span className="ml-auto rounded-full bg-zinc-100 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">{item.date}</span>
-        </span>
-        <span className="block text-base font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-lg">{item.title}</span>
-        <span className="mt-1 block text-xs leading-5 text-zinc-600 dark:text-zinc-400 sm:text-sm sm:leading-6">{item.description}</span>
-      </span>
-      <MdArrowOutward className="hidden shrink-0 text-xl text-zinc-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-600 dark:text-zinc-500 sm:block" />
+          <MdArrowOutward className="ml-auto text-lg text-zinc-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-600 dark:text-zinc-500" />
+        </div>
+        <h3 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-2xl">{item.title}</h3>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{item.description}</p>
+        <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Tap to explore milestone</p>
+      </div>
     </motion.button>
   );
 }
 
 export default function Timeline() {
   const [selected, setSelected] = useState(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const pointerStart = useRef(null);
+  const suppressClick = useRef(false);
+  const goTo = useCallback((index) => setActiveIndex((index + timelineData.length) % timelineData.length), []);
+  const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
+  const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+  const handlePointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.target.closest("a, button")) return;
+    pointerStart.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    suppressClick.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const handlePointerUp = (event) => {
+    if (!pointerStart.current || pointerStart.current.id !== event.pointerId) return;
+    const dx = event.clientX - pointerStart.current.x;
+    const dy = event.clientY - pointerStart.current.y;
+    pointerStart.current = null;
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      suppressClick.current = true;
+      if (dx < 0) goNext(); else goPrevious();
+    }
+  };
 
   useEffect(() => {
     if (!selected) return;
@@ -74,15 +101,61 @@ export default function Timeline() {
         <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:pb-1"><span className="font-semibold text-zinc-900 dark:text-white">2021</span> — Started <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> <span className="font-semibold text-zinc-900 dark:text-white">07</span> — Milestones <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> Tap a card to explore</p>
       </div>
 
-      <div className="relative">
-        <div aria-hidden="true" className="absolute bottom-5 left-[1.45rem] top-5 w-px bg-gradient-to-b from-orange-500/70 via-zinc-300 to-orange-500/20 dark:via-zinc-700 sm:left-[1.7rem]" />
-        <div className="relative grid grid-cols-1 gap-3 pl-5 sm:gap-4 sm:pl-7 lg:grid-cols-2 lg:gap-5">
-          {timelineData.map((item, index) => (
-            <div key={item.id} className="relative">
-              <span aria-hidden="true" className="absolute -left-[1.52rem] top-1/2 z-10 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-orange-500 bg-white shadow-[0_0_0_4px_rgba(234,88,12,0.10)] dark:bg-zinc-950 sm:-left-[1.78rem]" />
-              <JourneyCard item={item} index={index} onOpen={() => setSelected(item)} />
-            </div>
-          ))}
+      <div
+        className="relative mx-auto h-[330px] w-full max-w-[1050px] touch-pan-y select-none sm:h-[350px]"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Journey milestones"
+        tabIndex={0}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => { pointerStart.current = null; }}
+        onLostPointerCapture={() => { pointerStart.current = null; }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight") { event.preventDefault(); goNext(); }
+          if (event.key === "ArrowLeft") { event.preventDefault(); goPrevious(); }
+        }}
+      >
+        {timelineData.map((item, index) => {
+          let distance = index - activeIndex;
+          const midpoint = timelineData.length / 2;
+          if (distance > midpoint) distance -= timelineData.length;
+          if (distance < -midpoint) distance += timelineData.length;
+          if (Math.abs(distance) > 1) return null;
+          const active = distance === 0;
+          return (
+            <motion.div
+              key={item.id}
+              initial={false}
+              animate={{ x: `${distance * 88}%`, opacity: active ? 1 : 0.58 }}
+              transition={{ type: "spring", stiffness: 190, damping: 25, mass: 0.85 }}
+              style={{ marginLeft: "max(-43%, -450px)", zIndex: active ? 2 : 1, pointerEvents: "auto" }}
+              className="absolute left-1/2 top-2 h-[285px] w-[86%] max-w-[900px] sm:h-[305px] sm:w-[82%]"
+            >
+              <JourneyCard
+                item={item}
+                active={active}
+                onSelect={() => goTo(index)}
+                onOpen={() => { if (!suppressClick.current) setSelected(item); }}
+              />
+            </motion.div>
+          );
+        })}
+      </div>
+
+      <div className="mx-auto mt-3 flex max-w-[900px] flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">{String(activeIndex + 1).padStart(2, "0")} <span className="text-zinc-300 dark:text-zinc-700">/</span> {String(timelineData.length).padStart(2, "0")}</span>
+          <div className="flex items-center gap-1.5" aria-label="Choose a milestone">
+            {timelineData.map((item, index) => (
+              <button key={item.id} type="button" onClick={() => goTo(index)} aria-label={`Show ${item.title}`} aria-current={activeIndex === index ? "true" : undefined} className={`h-1.5 rounded-full transition-all duration-300 ${activeIndex === index ? "w-7 bg-orange-600 dark:bg-orange-400" : "w-1.5 bg-zinc-300 hover:bg-zinc-500 dark:bg-zinc-700"}`} />
+            ))}
+          </div>
+          <span className="hidden text-xs text-zinc-500 dark:text-zinc-400 sm:inline">Swipe to explore milestones</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={goPrevious} aria-label="Previous milestone" className="grid h-10 w-10 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">←</button>
+          <button type="button" onClick={goNext} aria-label="Next milestone" className="grid h-10 w-10 place-items-center rounded-full border border-zinc-200 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-xl transition hover:border-orange-400 hover:text-orange-700 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200">→</button>
         </div>
       </div>
 
