@@ -16,7 +16,7 @@ const Hero = () => {
   return (
     <section id="home" className="relative isolate m-0 overflow-hidden px-4 pb-12 pt-0 sm:px-6 sm:pb-16 sm:pt-0 lg:px-8 lg:pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_at_75%_20%,rgba(234,88,12,0.10),transparent_55%)]" />
-      <div className="mx-auto grid min-h-0 w-full max-w-7xl items-start gap-8 sm:gap-10 lg:min-h-[min(760px,calc(100svh-7rem))] lg:items-center lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+      <div className="mx-auto grid min-h-0 w-full max-w-7xl items-start gap-8 sm:gap-10 lg:min-h-0 lg:items-start lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: "easeOut" }} className="order-2 min-w-0 lg:order-2">
           <p className="mb-4 text-sm font-medium uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">DEVELOPER • DESIGNER • PRODUCT BUILDER</p>
           <h1 className="max-w-4xl text-[clamp(3.5rem,9vw,7.6rem)] font-semibold leading-[0.88] tracking-[-0.075em] text-zinc-950 dark:text-white">
