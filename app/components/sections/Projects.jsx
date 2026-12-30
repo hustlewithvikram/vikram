@@ -141,11 +141,12 @@ export default function Projects() {
                 }}
                 onClick={() => { if (!isActive) goTo(index); }}
                 style={{
+                  marginLeft: "max(-41%, -360px)",
                   transformStyle: "preserve-3d",
                   zIndex: 10 - Math.abs(distance),
                   pointerEvents: isActive ? "auto" : "auto",
                 }}
-                className={`absolute left-1/2 top-2 h-[440px] w-[82%] max-w-[720px] -translate-x-1/2 overflow-hidden rounded-[1.8rem] border bg-white shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] dark:bg-zinc-900 sm:top-3 sm:h-[490px] sm:rounded-[2.2rem] ${isActive ? "border-zinc-300/90 dark:border-zinc-600/80" : "border-zinc-200/70 dark:border-zinc-700/60"} `}
+                className={`absolute left-1/2 top-2 h-[440px] w-[82%] max-w-[720px] overflow-hidden rounded-[1.8rem] border bg-white shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] dark:bg-zinc-900 sm:top-3 sm:h-[490px] sm:rounded-[2.2rem] ${isActive ? "border-zinc-300/90 dark:border-zinc-600/80" : "border-zinc-200/70 dark:border-zinc-700/60"} `}
                 aria-label={`${project.title}, ${isActive ? "current project" : "select project"}`}
                 aria-hidden={!isActive}
               >
