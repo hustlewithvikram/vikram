@@ -15,7 +15,7 @@
 }
 
 html { scroll-behavior: smooth; scroll-padding-top: 6.5rem; }
-body { min-width: 320px; background: rgb(var(--page)); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; padding: 0; min-width: 320px; background: rgb(var(--page)); font-family: 'DM Sans', sans-serif; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4 { font-family: 'Manrope', sans-serif; }
 ::selection { background: rgb(234 88 12 / 0.2); color: inherit; }
 :focus-visible { outline: 2px solid #ea580c; outline-offset: 3px; }

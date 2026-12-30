@@ -116,7 +116,7 @@ export default function FloatNavBar() {
       animate={visible ? { y: 0, scale: 1 } : { y: 34, scale: 0.78 }}
       transition={{ type: "spring", stiffness: 380, damping: 36, mass: 0.85 }}
       style={{ transformOrigin: "center center", willChange: "transform" }}
-      className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 md:bottom-auto md:top-0 md:pt-5"
+      className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] z-50 md:bottom-auto md:top-0 md:pt-5"
     >
       <nav
         aria-label="Main navigation"
