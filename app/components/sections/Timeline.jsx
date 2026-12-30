@@ -68,7 +68,8 @@ export default function Timeline() {
     pointerStart.current = { x: event.clientX, y: event.clientY, time: event.timeStamp, id: event.pointerId };
     suppressClick.current = false;
     setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const captureTarget = event.target.closest("button") || event.currentTarget;
+    captureTarget.setPointerCapture(event.pointerId);
   };
   const handlePointerUp = (event) => {
     const start = pointerStart.current;
