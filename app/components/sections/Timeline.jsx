@@ -107,6 +107,7 @@ export default function Timeline() {
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 420);
       goTo(activeIndex + direction * steps);
+      window.setTimeout(() => setSwipePower(0), 520);
     }
     animate(dragX, 0, prefersReducedMotion
       ? { duration: 0.01 }
