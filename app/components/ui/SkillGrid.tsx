@@ -37,14 +37,16 @@ export default function SkillGrid() {
               <motion.button
                 key={title}
                 type="button"
+                layout={`tool-card-${title}`}
                 layoutId={`tool-card-${title}`}
-                onClick={(event) => { event.preventDefault(); setSelected({ icon: Icon, title, detail, tone, skills }); }}
+                onClick={() => setSelected({ icon: Icon, title, detail, tone, skills })}
+                onTap={() => setSelected({ icon: Icon, title, detail, tone, skills })}
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ type: "spring", stiffness: 240, damping: 28, delay: index * 0.045 }}
                 whileHover={{ y: -4 }}
-                whileTap={{ scale: 0.99 }}
+                whileTap={{ scale: 0.965, y: 2 }}
                 className="group relative flex min-h-[230px] min-w-0 flex-col overflow-hidden rounded-[1.75rem] border border-zinc-200/90 bg-white p-5 text-left shadow-[0_4px_20px_rgba(24,24,27,0.035)] transition-colors hover:border-orange-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:p-6"
               >
                 <div className="flex w-full items-start justify-between">
