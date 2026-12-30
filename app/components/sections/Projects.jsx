@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github } from "lucide-react";
 
@@ -74,6 +74,11 @@ function ProjectArtwork({ project, index }) {
 export default function Projects() {
   const [activeIndex, setActiveIndex] = useState(0);
   const pointerStart = useRef(null);
+  const suppressClick = useRef(false);
+  const dragX = useMotionValue(0);
+  const dragOpacity = useTransform(dragX, [-190, 0, 190], [0.22, 1, 0.22]);
+  const [swipePower, setSwipePower] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
 
   const goTo = useCallback((index) => {
     setActiveIndex((index + projects.length) % projects.length);
@@ -85,22 +90,49 @@ export default function Projects() {
   const handlePointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (event.target.closest("a, button")) return;
-    pointerStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    pointerStart.current = { x: event.clientX, y: event.clientY, time: event.timeStamp, pointerId: event.pointerId };
+    suppressClick.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const handlePointerUp = (event) => {
-    if (!pointerStart.current || pointerStart.current.pointerId !== event.pointerId) return;
-    const deltaX = event.clientX - pointerStart.current.x;
-    const deltaY = event.clientY - pointerStart.current.y;
+  const handlePointerMove = (event) => {
+    const start = pointerStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dy) > Math.abs(dx) * 1.12 && Math.abs(dy) > 10) return;
+    const limit = event.currentTarget.clientWidth * 0.42;
+    dragX.set(Math.max(-limit, Math.min(limit, dx)));
+  };
+
+  const finishPointer = (event, cancelled = false) => {
+    const start = pointerStart.current;
+    if (!start || (!cancelled && start.pointerId !== event.pointerId)) return;
+    const deltaX = cancelled ? 0 : event.clientX - start.x;
+    const deltaY = cancelled ? 0 : event.clientY - start.y;
+    const distance = Math.abs(deltaX);
+    const elapsed = Math.max(1, event.timeStamp - start.time);
+    const velocity = distance / elapsed;
+    const width = event.currentTarget.clientWidth || 1;
+    const threshold = Math.min(82, Math.max(34, width * 0.075));
+    const horizontal = distance > Math.abs(deltaY) * 1.12;
+    const shouldSwipe = !cancelled && horizontal && (distance >= threshold || (distance >= 17 && velocity >= 0.46));
     pointerStart.current = null;
-    if (Math.abs(deltaX) > 42 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+    if (shouldSwipe) {
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 420);
+      setSwipePower(velocity);
+      window.setTimeout(() => setSwipePower(0), 520);
       if (deltaX < 0) goNext();
       else goPrevious();
     }
+    animate(dragX, 0, prefersReducedMotion
+      ? { duration: 0.01 }
+      : { type: "spring", stiffness: 330 + Math.min(velocity, 1.8) * 115, damping: 30, mass: 0.62 });
   };
 
-  const handlePointerCancel = () => { pointerStart.current = null; };
+  const handlePointerUp = (event) => finishPointer(event);
+  const handlePointerCancel = (event) => finishPointer(event, true);
 
   return (
     <section id="projects" className="section-space overflow-hidden">
@@ -119,6 +151,7 @@ export default function Projects() {
         <div
           className="relative mx-auto h-[510px] w-full max-w-[1180px] touch-pan-y cursor-grab select-none active:cursor-grabbing sm:h-[570px] lg:h-[600px]"
           onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={handlePointerCancel}
@@ -139,6 +172,7 @@ export default function Projects() {
           aria-label="Selected projects"
         >
           <div className="absolute inset-x-0 top-0 h-[82%] rounded-[2.5rem] bg-gradient-to-b from-zinc-100/80 via-zinc-50/30 to-transparent dark:from-zinc-900/70 dark:via-zinc-950/20" />
+          <motion.div className="absolute inset-0" style={{ x: dragX }}>
           {projects.map((project, index) => {
             const distance = getRelativePosition(index, activeIndex);
             const isActive = distance === 0;
@@ -158,8 +192,8 @@ export default function Projects() {
                   z: isActive ? 100 : depth === 1 ? -90 : depth === 2 ? -230 : -360,
                   opacity,
                 }}
-                transition={{ type: "spring", stiffness: 190, damping: 25, mass: 0.85 }}
-                onClick={() => { if (!isActive) goTo(index); }}
+                transition={prefersReducedMotion ? { duration: 0.01 } : { type: "spring", stiffness: 190 + Math.min(swipePower, 1.8) * 105, damping: 25, mass: 0.7 }}
+                onClick={() => { if (!isActive && !suppressClick.current) goTo(index); }}
                 style={{
                   marginLeft: "max(-36%, -310px)",
                   transformStyle: "preserve-3d",
@@ -173,7 +207,7 @@ export default function Projects() {
                 <div className="h-[48%] overflow-hidden sm:h-[52%]">
                   <ProjectArtwork project={project} index={index} />
                 </div>
-                <div className="flex h-[52%] flex-col px-5 pb-5 pt-4 sm:h-[48%] sm:px-8 sm:pb-7 sm:pt-5">
+                <motion.div className="flex h-[52%] flex-col px-5 pb-5 pt-4 sm:h-[48%] sm:px-8 sm:pb-7 sm:pt-5" style={{ opacity: dragOpacity }}>
                   <p className="text-[9px] font-bold uppercase leading-5 tracking-[0.16em] text-orange-700 dark:text-orange-400 sm:text-[10px]">{project.category}</p>
                   <h3 className="mt-1 text-[clamp(1.35rem,3vw,2rem)] font-semibold leading-tight tracking-[-0.045em] text-zinc-950 dark:text-white">{project.title}</h3>
                   <p className="mt-2 line-clamp-3 max-w-2xl text-xs leading-5 text-zinc-600 dark:text-zinc-400 sm:text-sm sm:leading-6">{project.description}</p>
@@ -195,10 +229,11 @@ export default function Projects() {
                       ))}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               </motion.article>
             );
           })}
+          </motion.div>
         </div>
 
         <div className="relative z-20 mx-auto mt-1 flex max-w-[720px] flex-col items-center gap-4 sm:flex-row sm:justify-between">
