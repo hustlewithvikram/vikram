@@ -23,28 +23,26 @@ function JourneyCard({ item, index, onOpen }) {
       type="button"
       layoutId={`journey-card-${item.id}`}
       onClick={onOpen}
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ layout: { type: "spring", stiffness: 280, damping: 30 }, opacity: { duration: 0.25 }, y: { duration: 0.38, delay: (index % 4) * 0.045, ease: [0.22, 1, 0.36, 1] } }}
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.99 }}
-      className={`group relative flex h-full min-h-[190px] w-full min-w-0 flex-col items-start overflow-hidden rounded-[1.6rem] border border-zinc-200/80 bg-white p-5 text-left shadow-[0_4px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-orange-300 hover:shadow-xl hover:shadow-orange-950/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:min-h-[210px] sm:p-6 ${index === 0 ? "sm:col-span-2 xl:row-span-2 xl:min-h-[310px]" : index === 3 || index === 4 || index === 6 ? "sm:col-span-2" : ""}`}
+      initial={{ opacity: 0, y: 28, x: -8 }}
+      whileInView={{ opacity: 1, y: 0, x: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ layout: { type: "spring", stiffness: 280, damping: 30 }, opacity: { duration: 0.35 }, y: { duration: 0.5, delay: Math.min(index * 0.035, 0.18), ease: [0.22, 1, 0.36, 1] } }}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.995 }}
+      className="group relative flex w-full min-w-0 items-center gap-4 overflow-hidden rounded-[1.5rem] border border-zinc-200/80 bg-white p-4 text-left shadow-[0_4px_18px_rgba(15,23,42,0.035)] transition-colors hover:border-orange-300 hover:shadow-xl hover:shadow-orange-950/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-orange-400/50 sm:gap-5 sm:p-5 lg:p-6"
     >
-      <div className="flex w-full items-start justify-between gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-100 text-2xl text-orange-800 dark:bg-orange-400/10 dark:text-orange-300">{item.icon}</span>
-        <span className="rounded-full bg-zinc-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">{item.date}</span>
-      </div>
-      <div className="mt-auto w-full pt-7">
-        <div className="mb-2 flex items-center gap-2">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-orange-100 text-2xl text-orange-800 dark:bg-orange-400/10 dark:text-orange-300 sm:h-14 sm:w-14 sm:text-[1.7rem]">{item.icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[10px] font-bold tracking-[0.18em] text-orange-700 dark:text-orange-400">{item.id}</span>
           <span className="h-1 w-1 rounded-full bg-zinc-300 dark:bg-zinc-600" />
           <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">{item.tag}</span>
-          <MdArrowOutward className="ml-auto text-lg text-zinc-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-600 dark:text-zinc-500" />
-        </div>
-        <h3 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-xl">{item.title}</h3>
-        <p className="mt-1.5 max-w-2xl text-xs leading-5 text-zinc-600 dark:text-zinc-400 sm:text-sm sm:leading-6">{item.description}</p>
-      </div>
+          <span className="ml-auto rounded-full bg-zinc-100 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">{item.date}</span>
+        </span>
+        <span className="block text-base font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-lg">{item.title}</span>
+        <span className="mt-1 block text-xs leading-5 text-zinc-600 dark:text-zinc-400 sm:text-sm sm:leading-6">{item.description}</span>
+      </span>
+      <MdArrowOutward className="hidden shrink-0 text-xl text-zinc-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-orange-600 dark:text-zinc-500 sm:block" />
     </motion.button>
   );
 }
@@ -76,8 +74,16 @@ export default function Timeline() {
         <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:pb-1"><span className="font-semibold text-zinc-900 dark:text-white">2021</span> — Started <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> <span className="font-semibold text-zinc-900 dark:text-white">07</span> — Milestones <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> Tap a card to explore</p>
       </div>
 
-      <div className="grid auto-rows-[minmax(190px,auto)] gap-3 sm:grid-cols-2 sm:gap-4 xl:auto-rows-[150px] xl:grid-cols-4 xl:gap-4">
-        {timelineData.map((item, index) => <JourneyCard key={item.id} item={item} index={index} onOpen={() => setSelected(item)} />)}
+      <div className="relative">
+        <div aria-hidden="true" className="absolute bottom-5 left-[1.45rem] top-5 w-px bg-gradient-to-b from-orange-500/70 via-zinc-300 to-orange-500/20 dark:via-zinc-700 sm:left-[1.7rem]" />
+        <div className="relative grid grid-cols-1 gap-3 pl-5 sm:gap-4 sm:pl-7 lg:grid-cols-2 lg:gap-5">
+          {timelineData.map((item, index) => (
+            <div key={item.id} className="relative">
+              <span aria-hidden="true" className="absolute -left-[1.52rem] top-1/2 z-10 h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-orange-500 bg-white shadow-[0_0_0_4px_rgba(234,88,12,0.10)] dark:bg-zinc-950 sm:-left-[1.78rem]" />
+              <JourneyCard item={item} index={index} onOpen={() => setSelected(item)} />
+            </div>
+          ))}
+        </div>
       </div>
 
       <AnimatePresence>
