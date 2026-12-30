@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github } from "lucide-react";
@@ -82,15 +82,6 @@ export default function Projects() {
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
 
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "ArrowRight") goNext();
-      if (event.key === "ArrowLeft") goPrevious();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goNext, goPrevious]);
-
   return (
     <section id="projects" className="section-space overflow-hidden">
       <div className="section-container">
@@ -108,6 +99,18 @@ export default function Projects() {
         <div
           className="relative mx-auto h-[510px] w-full max-w-[1180px] touch-pan-y sm:h-[570px] lg:h-[600px]"
           style={{ perspective: "1600px", perspectiveOrigin: "50% 44%" }}
+          role="region"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight") {
+              event.preventDefault();
+              goNext();
+            }
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              goPrevious();
+            }
+          }}
           aria-roledescription="carousel"
           aria-label="Selected projects"
         >
