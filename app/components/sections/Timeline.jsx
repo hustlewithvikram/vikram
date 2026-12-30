@@ -61,7 +61,7 @@ export default function Timeline() {
   const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
   const handlePointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (event.target.closest("a, button")) return;
+    if (event.target.closest("a")) return;
     pointerStart.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
     suppressClick.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
