@@ -37,9 +37,6 @@ const Hero = () => {
               <Download size={16} /> Download CV
             </button>
           </div>
-          <div className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-zinc-200 pt-6 text-xs font-medium uppercase tracking-[0.16em] text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-            <span>Outside the 9 to 5 day job</span>
-          </div>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} className="relative isolate order-1 mx-auto mt-0 w-full max-w-[430px] sm:mt-0 lg:order-1 lg:mt-0 lg:max-w-[500px]">
