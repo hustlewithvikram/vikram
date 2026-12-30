@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Braces, Database, Smartphone, Wrench, Sparkles, ArrowUpRight, X } from "lucide-react";
+import { Braces, Database, Smartphone, Wrench, ArrowUpRight, X } from "lucide-react";
 
 const groups = [
   { icon: Braces, title: "Frontend", detail: "Interfaces & experiences", tone: "orange", skills: [["React", 90], ["Next.js", 82], ["React Native", 88], ["JavaScript", 88], ["TypeScript", 78], ["Tailwind CSS", 90]] },
-  { icon: Database, title: "Backend & data", detail: "Services & persistence", tone: "blue", skills: [["Node.js", 72], ["Python", 70], ["Express", 72], ["MongoDB", 68], ["REST APIs", 82], ["Firebase", 65]] },
+  { icon: Database, title: "Backend", detail: "Services & persistence", tone: "blue", skills: [["Node.js", 72], ["Python", 70], ["Express", 72], ["MongoDB", 68], ["REST APIs", 82], ["Firebase", 65]] },
   { icon: Smartphone, title: "Mobile", detail: "Native & cross-platform", tone: "violet", skills: [["Kotlin", 72], ["Jetpack Compose", 76], ["Android", 82], ["Gradle", 70], ["Room", 65], ["ADB", 72]] },
   { icon: Wrench, title: "Tools & workflow", detail: "Build, ship & iterate", tone: "green", skills: [["Git", 85], ["GitHub", 90], ["Linux", 72], ["Figma", 78], ["Postman", 75], ["VS Code", 92]] },
 ];
@@ -27,7 +27,7 @@ export default function SkillGrid() {
           <div className="mb-8 flex flex-col justify-between gap-4 sm:mb-10 sm:flex-row sm:items-end">
             <div>
               <p className="eyebrow"><span className="eyebrow-dot" /> The toolkit</p>
-              <h2 id="skills-heading" className="section-heading mt-4">Tools of the <span className="accent-text">trade.</span></h2>
+              <h2 id="skills-heading" className="section-heading mt-4">Tools of the <span className="accent-text">dev.</span></h2>
             </div>
             <p className="max-w-sm text-sm leading-6 text-zinc-600 dark:text-zinc-400 sm:leading-7">A practical mix of technologies I use to design, develop, debug and ship products.</p>
           </div>
@@ -38,7 +38,7 @@ export default function SkillGrid() {
                 key={title}
                 type="button"
                 layoutId={`tool-card-${title}`}
-                onClick={() => setSelected({ icon: Icon, title, detail, tone, skills })}
+                onClick={(event) => { event.preventDefault(); setSelected({ icon: Icon, title, detail, tone, skills }); }}
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
@@ -70,13 +70,13 @@ export default function SkillGrid() {
           <motion.div
             className="fixed inset-0 z-[110] grid place-items-center overflow-y-auto bg-zinc-950/45 p-4 backdrop-blur-xl sm:p-6"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}
+            onPointerDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}
           >
             <motion.div
               layoutId={`tool-card-${selected.title}`}
               role="dialog" aria-modal="true" aria-labelledby="toolkit-dialog-title"
               className="relative m-auto w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/70 bg-white p-6 shadow-[0_30px_100px_rgba(0,0,0,0.28)] dark:border-zinc-700 dark:bg-zinc-900 sm:p-8"
-              transition={{ layout: { type: "spring", stiffness: 260, damping: 28 }, opacity: { duration: 0.2 } }}
+              transition={{ layout: { type: "spring", stiffness: 280, damping: 30, mass: 0.85 }, opacity: { duration: 0.2 } }}
             >
               <button type="button" onClick={() => setSelected(null)} aria-label="Close skills" className="absolute right-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-zinc-100 text-zinc-700 transition hover:bg-orange-100 hover:text-orange-800 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-orange-400/15"><X size={19} /></button>
               <div className="flex items-center gap-4 pr-12">
