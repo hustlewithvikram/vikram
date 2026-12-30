@@ -45,7 +45,7 @@ const Hero = () => {
         <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} className="relative isolate order-1 mx-auto w-full max-w-[430px] lg:order-1 lg:max-w-[500px]">
           <div className="pointer-events-none absolute -inset-[32%] -z-10 bg-[radial-gradient(ellipse_at_center,rgba(120,113,108,0.24)_0%,rgba(120,113,108,0.10)_38%,transparent_72%)] blur-[65px] dark:bg-[radial-gradient(ellipse_at_center,rgba(249,115,22,0.17)_0%,rgba(120,113,108,0.08)_42%,transparent_72%)]" />
           <div className="relative mx-auto aspect-[4/5] w-full overflow-visible">
-            <Image src="/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="object-contain object-bottom drop-shadow-[0_28px_55px_rgba(24,24,27,0.18)]" />
+            <Image src="/images/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="object-contain object-bottom drop-shadow-[0_28px_55px_rgba(24,24,27,0.18)]" />
             <div className="absolute bottom-0 inset-x-0 p-5 text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] sm:p-7">
               <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.24em] text-white/75">Based in India</p>
               <div className="flex items-end justify-between gap-3">
