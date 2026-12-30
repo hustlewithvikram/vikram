@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Github } from "lucide-react";
@@ -73,7 +73,7 @@ function ProjectArtwork({ project, index }) {
 
 export default function Projects() {
   const [activeIndex, setActiveIndex] = useState(0);
-  const activeProject = projects[activeIndex];
+  const pointerStart = useRef(null);
 
   const goTo = useCallback((index) => {
     setActiveIndex((index + projects.length) % projects.length);
@@ -81,6 +81,26 @@ export default function Projects() {
 
   const goNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
   const goPrevious = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+
+  const handlePointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.target.closest("a, button")) return;
+    pointerStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerUp = (event) => {
+    if (!pointerStart.current || pointerStart.current.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - pointerStart.current.x;
+    const deltaY = event.clientY - pointerStart.current.y;
+    pointerStart.current = null;
+    if (Math.abs(deltaX) > 42 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+      if (deltaX < 0) goNext();
+      else goPrevious();
+    }
+  };
+
+  const handlePointerCancel = () => { pointerStart.current = null; };
 
   return (
     <section id="projects" className="section-space overflow-hidden">
@@ -97,7 +117,11 @@ export default function Projects() {
         </div>
 
         <div
-          className="relative mx-auto h-[510px] w-full max-w-[1180px] touch-pan-y sm:h-[570px] lg:h-[600px]"
+          className="relative mx-auto h-[510px] w-full max-w-[1180px] touch-pan-y cursor-grab select-none active:cursor-grabbing sm:h-[570px] lg:h-[600px]"
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={handlePointerCancel}
           style={{ perspective: "1600px", perspectiveOrigin: "50% 44%" }}
           role="region"
           tabIndex={0}
@@ -117,11 +141,11 @@ export default function Projects() {
           <div className="absolute inset-x-0 top-0 h-[82%] rounded-[2.5rem] bg-gradient-to-b from-zinc-100/80 via-zinc-50/30 to-transparent dark:from-zinc-900/70 dark:via-zinc-950/20" />
           {projects.map((project, index) => {
             const distance = getRelativePosition(index, activeIndex);
-            if (Math.abs(distance) > 2) return null;
             const isActive = distance === 0;
-            const x = distance * 70;
-            const scale = isActive ? 1 : distance === 1 || distance === -1 ? 0.78 : 0.62;
-            const opacity = isActive ? 1 : Math.abs(distance) === 1 ? 0.76 : 0.34;
+            const depth = Math.abs(distance);
+            const x = distance * 57;
+            const scale = isActive ? 1 : depth === 1 ? 0.78 : depth === 2 ? 0.61 : 0.48;
+            const opacity = isActive ? 1 : depth === 1 ? 0.82 : depth === 2 ? 0.48 : 0.18;
 
             return (
               <motion.article
@@ -131,25 +155,18 @@ export default function Projects() {
                   x: `${x}%`,
                   scale,
                   rotateY: distance * -31,
-                  z: isActive ? 80 : Math.abs(distance) === 1 ? -110 : -260,
+                  z: isActive ? 100 : depth === 1 ? -90 : depth === 2 ? -230 : -360,
                   opacity,
                 }}
                 transition={{ type: "spring", stiffness: 190, damping: 25, mass: 0.85 }}
-                drag={isActive ? "x" : false}
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.12}
-                onDragEnd={(_, info) => {
-                  if (info.offset.x < -55 || info.velocity.x < -450) goNext();
-                  if (info.offset.x > 55 || info.velocity.x > 450) goPrevious();
-                }}
                 onClick={() => { if (!isActive) goTo(index); }}
                 style={{
-                  marginLeft: "max(-41%, -360px)",
+                  marginLeft: "max(-36%, -310px)",
                   transformStyle: "preserve-3d",
                   zIndex: 10 - Math.abs(distance),
-                  pointerEvents: isActive ? "auto" : "auto",
+                  pointerEvents: isActive || depth <= 1 ? "auto" : "none",
                 }}
-                className={`absolute left-1/2 top-2 h-[440px] w-[82%] max-w-[720px] overflow-hidden rounded-[1.8rem] border bg-white shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] dark:bg-zinc-900 sm:top-3 sm:h-[490px] sm:rounded-[2.2rem] ${isActive ? "border-zinc-300/90 dark:border-zinc-600/80" : "border-zinc-200/70 dark:border-zinc-700/60"} `}
+                className={`absolute left-1/2 top-2 h-[440px] w-[72%] max-w-[720px] overflow-hidden rounded-[1.8rem] border bg-white shadow-[0_24px_70px_-28px_rgba(0,0,0,0.35)] dark:bg-zinc-900 sm:top-3 sm:h-[490px] sm:rounded-[2.2rem] ${isActive ? "border-zinc-300/90 dark:border-zinc-600/80" : "border-zinc-200/70 dark:border-zinc-700/60"} `}
                 aria-label={`${project.title}, ${isActive ? "current project" : "select project"}`}
                 aria-hidden={!isActive}
               >
