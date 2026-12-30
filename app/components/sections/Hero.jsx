@@ -14,9 +14,9 @@ const Hero = () => {
   };
 
   return (
-    <section id="home" className="relative isolate overflow-hidden px-4 pb-16 pt-5 sm:px-6 sm:pb-20 sm:pt-6 lg:px-8 lg:pb-24">
+    <section id="home" className="relative isolate overflow-hidden px-4 pb-12 pt-2 sm:px-6 sm:pb-16 sm:pt-3 lg:px-8 lg:pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_at_75%_20%,rgba(234,88,12,0.10),transparent_55%)]" />
-      <div className="mx-auto grid min-h-[min(760px,calc(100svh-7rem))] w-full max-w-7xl items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+      <div className="mx-auto grid min-h-0 w-full max-w-7xl items-start gap-8 sm:gap-10 lg:min-h-[min(760px,calc(100svh-7rem))] lg:items-center lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: "easeOut" }} className="order-2 min-w-0 lg:order-2">
           <p className="mb-4 text-sm font-medium uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Developer · Product thinker · Builder</p>
           <h1 className="max-w-4xl text-[clamp(3.5rem,9vw,7.6rem)] font-semibold leading-[0.88] tracking-[-0.075em] text-zinc-950 dark:text-white">
@@ -42,8 +42,8 @@ const Hero = () => {
           </div>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} className="relative isolate order-1 mx-auto w-full max-w-[430px] lg:order-1 lg:max-w-[500px]">
-          <div className="pointer-events-none absolute -inset-[30%] -z-10 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(120,113,108,0.22)_0%,rgba(120,113,108,0.09)_42%,transparent_72%)] blur-[85px] dark:bg-[radial-gradient(ellipse_at_center,rgba(249,115,22,0.15)_0%,rgba(120,113,108,0.07)_44%,transparent_74%)]" />
+        <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} className="relative isolate order-1 mx-auto -mt-5 w-full max-w-[430px] sm:-mt-6 lg:order-1 lg:mt-0 lg:max-w-[500px]">
+          <div className="pointer-events-none absolute -inset-[30%] -z-10 rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(120,113,108,0.18)_0%,rgba(120,113,108,0.07)_42%,transparent_72%)] blur-[90px] dark:bg-[radial-gradient(ellipse_at_center,rgba(249,115,22,0.13)_0%,rgba(120,113,108,0.06)_44%,transparent_74%)]" />
           <div className="relative mx-auto aspect-[4/5] w-full overflow-visible">
             <Image src="/images/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="object-contain object-bottom drop-shadow-[0_12px_28px_rgba(0,0,0,0.18)]" />
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-[-12%] bottom-[-2%] h-[34%] rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.32)_0%,rgba(0,0,0,0.12)_42%,transparent_74%)] blur-[28px]" />
