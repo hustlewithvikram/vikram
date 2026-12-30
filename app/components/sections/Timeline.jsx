@@ -138,7 +138,7 @@ export default function Timeline() {
           <h2 id="journey-heading" className="section-heading mt-4">My Journey<span className="accent-text">.</span></h2>
           <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-600 dark:text-zinc-400 sm:text-base sm:leading-7">From first lines of HTML to shipping web and mobile products — each chapter added a new tool, perspective, and reason to keep building.</p>
         </div>
-        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 sm:pb-1"><span className="font-semibold text-zinc-900 dark:text-white">2021</span> — Started <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> <span className="font-semibold text-zinc-900 dark:text-white">07</span> — Milestones <span className="mx-2 text-zinc-300 dark:text-zinc-700">·</span> Swipe to move · Tap for details</p>
+
       </div>
 
       <div
