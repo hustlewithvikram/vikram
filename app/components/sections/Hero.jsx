@@ -14,7 +14,7 @@ const Hero = () => {
   };
 
   return (
-    <section id="home" className="relative isolate overflow-hidden px-4 pb-16 pt-20 sm:px-6 sm:pb-20 sm:pt-24 lg:px-8 lg:pb-24">
+    <section id="home" className="relative isolate overflow-hidden px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-12 lg:px-8 lg:pb-24">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_at_75%_20%,rgba(234,88,12,0.10),transparent_55%)]" />
       <div className="mx-auto grid min-h-[min(760px,calc(100svh-7rem))] w-full max-w-7xl items-center gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: "easeOut" }} className="order-2 min-w-0 lg:order-2">
@@ -44,9 +44,10 @@ const Hero = () => {
 
         <motion.div initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.12, ease: "easeOut" }} className="relative isolate order-1 mx-auto w-full max-w-[430px] lg:order-1 lg:max-w-[500px]">
           <div className="pointer-events-none absolute -inset-[32%] -z-10 bg-[radial-gradient(ellipse_at_center,rgba(120,113,108,0.24)_0%,rgba(120,113,108,0.10)_38%,transparent_72%)] blur-[65px] dark:bg-[radial-gradient(ellipse_at_center,rgba(249,115,22,0.17)_0%,rgba(120,113,108,0.08)_42%,transparent_72%)]" />
-          <div className="relative mx-auto aspect-[4/5] w-full overflow-visible">
-            <Image src="/images/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="object-contain object-bottom drop-shadow-[0_28px_55px_rgba(24,24,27,0.18)]" />
-            <div className="absolute bottom-0 inset-x-0 p-5 text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] sm:p-7">
+          <div className="relative mx-auto aspect-[4/5] w-full overflow-hidden [mask-image:linear-gradient(to_bottom,#000_0%,#000_76%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,#000_0%,#000_76%,transparent_100%)]">
+            <Image src="/images/vikram_vishwakarma.png" alt="Portrait of Vikram Vishwakarma" fill priority sizes="(max-width: 1024px) 80vw, 500px" className="scale-[1.24] origin-bottom object-contain object-bottom drop-shadow-[0_28px_55px_rgba(24,24,27,0.24)]" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-[-8%] bottom-[-4%] h-[48%] bg-gradient-to-t from-black/75 via-black/40 to-transparent opacity-90 blur-2xl" />
+            <div className="absolute bottom-0 inset-x-0 rounded-b-[2rem] bg-gradient-to-t from-black/65 via-black/30 to-transparent p-5 pt-16 text-white [backdrop-filter:blur(8px)] drop-shadow-[0_3px_18px_rgba(0,0,0,0.9)] sm:p-7 sm:pt-20">
               <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.24em] text-white/75">Based in India</p>
               <div className="flex items-end justify-between gap-3">
                 <div className="min-w-0">
