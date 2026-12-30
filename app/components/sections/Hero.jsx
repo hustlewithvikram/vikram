@@ -8,8 +8,8 @@ import { sendEmail } from "../../../lib/utils";
 const Hero = () => {
   const downloadResume = () => {
     const link = document.createElement("a");
-    link.href = "/documents/Vikram Vishwakarma - React & React Native Resume.pdf";
-    link.download = "Vikram Vishwakarma - React & React Native Resume.pdf";
+    link.href = "/documents/Vikram%20Vishwakarma%20Resume.pdf";
+    link.download = "Vikram Vishwakarma Resume.pdf";
     link.click();
   };
 
