@@ -72,8 +72,6 @@ export default function Timeline() {
     if (event.target.closest("a")) return;
     pointerStart.current = { x: event.clientX, y: event.clientY, time: event.timeStamp, id: event.pointerId };
     suppressClick.current = false;
-    setIsDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handlePointerMove = (event) => {
@@ -82,6 +80,10 @@ export default function Timeline() {
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (Math.abs(dy) > Math.abs(dx) * 1.15 && Math.abs(dy) > 10) return;
+    if (Math.abs(dx) > 8 && !event.currentTarget.hasPointerCapture(event.pointerId)) {
+      setIsDragging(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     const limit = event.currentTarget.clientWidth * 0.42;
     dragX.set(Math.max(-limit, Math.min(limit, dx)));
   };
